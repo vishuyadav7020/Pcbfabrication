@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "apps.contact",
     "apps.quotes",
     "apps.orders",
+    "apps.staff",
 ]
 
 MIDDLEWARE = [

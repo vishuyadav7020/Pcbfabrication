@@ -28,7 +28,7 @@ export function Header() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   const account = user
-    ? { to: "/account", label: "Dashboard" }
+    ? user.role === "ADMIN" ? { to: "/admin", label: "Admin" } : { to: "/account", label: "Dashboard" }
     : { to: `/login${pathname.startsWith("/login") ? "" : `?next=${encodeURIComponent(pathname)}`}`, label: "Sign in" };
   useEffect(() => setOpen(false), [pathname]);
 

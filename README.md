@@ -24,8 +24,8 @@ GST invoice.
 | 2 | Gerber upload + parsing + preview, pricing engine, saved quotes | ✅ done |
 | 3 | OTP login, checkout, orders, customer dashboard | ✅ done |
 | 3b | Razorpay payments, transactional emails | later |
-| 4 | Admin panel, partner fabs, margin view, rate card editor | next |
-| 5 | GST invoices, credit notes, CSV export | |
+| 4 | Admin panel, partner fabs, couriers, margin view, rate card editor, CSV export | ✅ done |
+| 5 | GST invoices, credit notes | next |
 | 6 | SEO, analytics, Playwright E2E | |
 | 7 | Docker images, GitHub Actions, deploy to home server | |
 
@@ -79,6 +79,7 @@ backend/            Django project
   drpcb/            settings, urls, throttles, error handler
   apps/accounts     custom User, email one-time-code login, DPDP consent, saved addresses, GSTIN validation
   apps/orders       checkout, orders, status workflow + audit log, DFM comments, re-upload, reorder
+  apps/staff        admin API (/api/admin/): partner fabs, couriers, ratings, order management, CSV
   apps/catalog      site settings, capabilities, FAQ, holidays + seed_demo command
   apps/contact      contact form (saved to MongoDB, emailed to admin, rate limited, honeypot)
   apps/quotes       uploads, zip safety, Gerber analysis, rate cards, pricing engine, saved quotes
@@ -117,13 +118,7 @@ customer sees **"Manual quote needed"** instead of a price.
 Prices come from the active **rate card** in MongoDB, never from code. Rate cards are versioned and immutable:
 publishing new rates creates a new version, and saved quotes keep the version they were priced with. The seeded
 v1 is **PLACEHOLDER** data (`is_placeholder: true`); the quote page shows a "Demo rates" banner and the Django
-admin warns until real rates are published. The editor arrives with the React admin in Phase 4; until then:
-
-```python
-from apps.quotes.models import RateCard
-data = dict(RateCard.active().data, markup_pct=25, is_placeholder=False)
-RateCard.publish(data, note="Real rates")
-```
+admin warns until real rates are published in **Admin → Rate card**.
 
 ## Accounts, checkout and orders
 
@@ -144,15 +139,31 @@ RateCard.publish(data, note="Real rates")
 - **Dashboard** (`/account`): orders, saved quotes, profile and addresses; order pages show the timeline,
   DFM notes, history, files, addresses, price and (once set) tracking.
 
-Until the React admin arrives (Phase 4), staff can move an order through the workflow from a Django shell:
+## Admin panel (`/admin`)
 
-```python
-from apps.orders.models import Order, DfmComment
-from apps.orders.workflow import transition
-o = Order.objects.get(reference="TP26-00001")
-DfmComment.objects.create(order=o, author_role="ADMIN", body="Via at (45,25) is too close to the edge.")
-transition(o, "DFM_ISSUES", role="ADMIN", note="Drill too close to edge")
+Give someone staff access (they then sign in with an emailed code like everyone else):
+
+```bash
+python manage.py make_admin you@example.com          # --remove to revoke
 ```
+
+Every `/api/admin/` endpoint checks the ADMIN role on the server; customers get 403 and see “Staff only”.
+
+| Section | What it does |
+|---|---|
+| Dashboard | New orders today, awaiting DFM, overdue, unpaid, revenue this month (booked and paid), orders by status, manual quotes and messages waiting, placeholder-rates warning |
+| Orders | Filter by status / overdue / unpaid, search, **Export CSV** (formula-injection safe). Order page: move status, preview/download every file revision, DFM comments (customer-visible or internal) with screenshots, partner fab + fab order no. + cost + expected date, mark payment received (with UTR), courier + tracking + actual courier cost, batch quality rating, **margin view** (price excl. GST − fab cost − courier cost; estimates until actuals are entered) |
+| Manual quotes | Price “manual quote needed” requests; the customer gets a link to order (shipping and GST added automatically) |
+| Customers | Search, approve for pay-later, disable accounts |
+| Messages | Contact-form messages, mark handled |
+| Partner fabs | Add/edit/remove; lanes served, capabilities, lead time, average quality rating |
+| **Couriers** | **Add, edit and remove couriers.** A tracking link template with `{tracking}` gives customers a “Track parcel” button. Removing a courier that orders used hides it instead of deleting, so those orders keep their tracking |
+| Rate card | Form editor (prices in ₹), change summary before publishing, advanced JSON, full version history |
+| Capabilities, Holidays, FAQ | Edit the public pages and the dispatch-date calendar |
+| Business details | Legal name, GSTIN, address, contact and bank details, used across the site |
+
+Workflow rules enforced for staff: an order can't go **into fabrication** without a partner fab and received payment
+(unless the customer is approved for pay-later), and can't be **shipped** without a courier and tracking number.
 
 ## API
 
@@ -185,12 +196,12 @@ transition(o, "DFM_ISSUES", role="ADMIN", note="Drill too close to edge")
 | GET | `/api/orders/<ref>/` | order detail |
 | POST | `/api/orders/<ref>/cancel/` · `approve/` · `reupload/` · `comments/` · `reorder/` | customer actions |
 | POST | `/api/quotes/<id>/refresh/` | re-price an expired quote |
+| * | `/api/admin/…` | staff API: `dashboard/`, `orders/`, `orders.csv`, `orders/<ref>/{status,comments,attachments,fab,shipping,payment,rating,files/<id>}/`, `couriers/`, `fabs/`, `capabilities/`, `faqs/`, `holidays/`, `messages/`, `ratecards/`, `quotes/manual/`, `customers/`, `site/` |
 
 Errors always come back as `{"error": "<what went wrong and what to do>", "fields": {...}}`.
 
 ## Content editing
 
-Until the React admin panel arrives (Phase 4), edit site settings, capabilities, FAQs, holidays, contact messages
-and view uploads/quotes/rate cards in
-the Django admin at `/django-admin/`. Public pages show prerendered content first, then refresh from the API, so edits
-appear without rebuilding the frontend.
+Edit everything in the React admin at `/admin`. The Django admin at `/django-admin/` stays available for emergencies
+(superusers only). Public pages show prerendered content first, then refresh from the API, so edits appear without
+rebuilding the frontend.

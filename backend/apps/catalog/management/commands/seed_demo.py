@@ -16,6 +16,10 @@ from django.core.management.base import BaseCommand
 from apps.catalog.models import FAQ, Capability, Holiday, SiteSettings
 from apps.quotes.models import RateCard
 from apps.quotes.ratecard import PLACEHOLDER_RATE_CARD
+from apps.staff.models import Courier
+
+# Names only: add each courier's tracking link template in Admin → Couriers.
+SAMPLE_COURIERS = ["Blue Dart", "Delhivery", "DTDC", "India Post (Speed Post)"]
 
 # Fixed-date national holidays only; add festival dates (Holi, Diwali...) in the admin each year.
 SAMPLE_HOLIDAYS = [
@@ -65,6 +69,11 @@ class Command(BaseCommand):
         if not Holiday.objects.exists():
             Holiday.objects.bulk_create(Holiday(date=d, name=n) for d, n in SAMPLE_HOLIDAYS)
             self.stdout.write(f"holidays: {len(SAMPLE_HOLIDAYS)} created")
+        if not Courier.objects.exists():
+            Courier.objects.bulk_create(
+                Courier(name=n, notes="Add the tracking link template") for n in SAMPLE_COURIERS
+            )
+            self.stdout.write(f"couriers: {len(SAMPLE_COURIERS)} created (add tracking links in the admin)")
         if not RateCard.objects.exists():
             card = RateCard.publish(PLACEHOLDER_RATE_CARD, note="Initial placeholder rates")
             self.stdout.write(f"rate card: v{card.version} created (PLACEHOLDER numbers)")

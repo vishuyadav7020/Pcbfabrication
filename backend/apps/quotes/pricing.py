@@ -289,3 +289,40 @@ def price_quote(
     res.total = res.taxable_value + res.gst
     res.per_board = _paise(Decimal(res.total) / qty)
     return res
+
+
+def price_manual(
+    spec: Spec,
+    rates: RateCardData,
+    goods_amount: int,
+    label: str,
+    dispatch_days: int,
+    cost_estimate: int = 0,
+    holidays: frozenset[date] = frozenset(),
+    now: datetime | None = None,
+) -> QuoteResult:
+    """A staff-entered price (pre-GST, incl. markup) for a "manual quote needed" request.
+
+    Shipping and GST are still calculated by the engine so checkout can re-price for any pincode.
+    """
+    spec.validate()
+    now = now or datetime.now(tz=IST)
+    res = QuoteResult(status="priced", lane=spec.lane, quantity=spec.quantity, gst_pct=rates.gst_pct,
+                      rate_card_placeholder=rates.is_placeholder)
+    res.lines = [Line(code="manual", label=label, amount=goods_amount, cost=cost_estimate)]
+    res.goods_total = goods_amount
+    res.cost_total = cost_estimate
+    area = Decimal(str(spec.width_mm)) * Decimal(str(spec.height_mm)) / 100
+    res.area_cm2_per_board = float(round(area, 2))
+    res.billed_layers = spec.layers
+    res.weight_g = _paise(area * spec.quantity * Decimal(spec.thickness_mm) / 10
+                          * Decimal(str(rates.board_density_g_cm3))) + rates.packaging_grams
+    d = dispatch_date(now, dispatch_days, rates.cutoff_hour_ist, holidays).isoformat()
+    res.dispatch = {spec.lane: d}
+    if spec.pincode:
+        res.shipping, res.shipping_zone = shipping_for(spec.pincode, res.weight_g, rates)
+    res.taxable_value = res.goods_total + (res.shipping or 0)
+    res.gst = _paise(Decimal(res.taxable_value) * Decimal(str(rates.gst_pct)) / 100)
+    res.total = res.taxable_value + res.gst
+    res.per_board = _paise(Decimal(res.total) / spec.quantity)
+    return res

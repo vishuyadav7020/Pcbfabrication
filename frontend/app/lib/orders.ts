@@ -49,7 +49,7 @@ export interface OrderDetail extends OrderSummary {
   files: UploadInfo;
   file_revisions: { upload_id: string; filename: string; at: string; note: string }[];
   events: { from: string; to: string; to_label: string; note: string; by: string; at: string }[];
-  comments: { body: string; by: string; at: string }[];
+  comments: { body: string; by: string; at: string; attachment?: { name: string; url: string } | null }[];
   tracking: null | { courier: string; number: string; url: string };
   invoice: null;
   actions: { cancel: boolean; reupload: boolean; approve_as_is: boolean; comment: boolean; reorder: boolean };

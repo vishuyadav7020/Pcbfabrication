@@ -188,6 +188,11 @@ export default function OrderPage() {
                 <li key={i} className={`rounded-lg p-3 text-sm ${c.by === "CUSTOMER" ? "ml-6 bg-surface-2" : "mr-6 border border-line"}`}>
                   <p className="text-xs text-muted">{c.by === "CUSTOMER" ? "You" : "Tamric PCBs engineer"} · {dateTime(c.at)}</p>
                   <p className="mt-1 whitespace-pre-line">{c.body}</p>
+                  {c.attachment && (
+                    <a href={c.attachment.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-accent-text underline">
+                      <span aria-hidden="true">📎</span> {c.attachment.name || "Screenshot"}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

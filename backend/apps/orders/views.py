@@ -1,4 +1,5 @@
 from bson import ObjectId
+from django.conf import settings
 from bson.errors import InvalidId
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -10,6 +11,7 @@ from apps.accounts.india import STATES
 from apps.accounts.models import Address
 from apps.catalog.models import SiteSettings
 from apps.quotes.models import Quote, Upload
+from apps.quotes.storage import get_storage
 from apps.quotes.views import upload_json
 
 from . import services
@@ -103,7 +105,10 @@ def order_detail(o: Order) -> dict:
             for e in o.events.all()
         ],
         "comments": [
-            {"body": c.body, "by": c.author_role, "at": c.created_at}
+            {"body": c.body, "by": c.author_role, "at": c.created_at,
+             "attachment": {"name": c.attachment_name, "url": get_storage().presigned_get(
+                 c.attachment_key, c.attachment_name or "screenshot", expires=settings.DOWNLOAD_URL_SECONDS)}
+             if c.attachment_key else None}
             for c in o.comments.filter(is_internal=False)
         ],
         "tracking": {"courier": o.courier, "number": o.tracking_number, "url": o.tracking_url}

@@ -250,7 +250,21 @@ def test_every_status_change_is_logged(customer):
     qid, key = make_quote(customer)
     checkout(customer, qid, key)
     order = Order.objects.get()
-    for to in (S.APPROVED, S.IN_FABRICATION, S.QC_INSPECTION, S.SHIPPED, S.DELIVERED):
+    from apps.staff.models import PartnerFab
+
+    transition(order, S.APPROVED, role="ADMIN")
+    with pytest.raises(TransitionError, match="partner fab.*payment"):
+        transition(order, S.IN_FABRICATION, role="ADMIN")
+    order.partner_fab = PartnerFab.objects.create(name="Fab A", lanes=["express"])
+    order.payment_status = "PAID"
+    order.save()
+    transition(order, S.IN_FABRICATION, role="ADMIN")
+    transition(order, S.QC_INSPECTION, role="ADMIN")
+    with pytest.raises(TransitionError, match="courier and tracking"):
+        transition(order, S.SHIPPED, role="ADMIN")
+    order.courier, order.tracking_number = "Blue Dart", "BD123"
+    order.save()
+    for to in (S.SHIPPED, S.DELIVERED):
         transition(order, to, role="ADMIN")
     assert list(OrderEvent.objects.filter(order=order).values_list("to_status", flat=True)) == [
         "PENDING_DFM", "APPROVED", "IN_FABRICATION", "QC_INSPECTION", "SHIPPED", "DELIVERED"]

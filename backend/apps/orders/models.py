@@ -44,9 +44,21 @@ class Order(models.Model):
     gstin = models.CharField(max_length=15, blank=True)
     customer_notes = models.TextField(max_length=2000, blank=True)
     dispatch_estimate = models.DateField(null=True, blank=True)
+    # Shipping (set by staff). `courier` keeps the name as shipped even if the courier is later removed.
     courier = models.CharField(max_length=80, blank=True)
+    courier_ref = models.ForeignKey("staff.Courier", null=True, blank=True, on_delete=models.SET_NULL, related_name="orders")
     tracking_number = models.CharField(max_length=80, blank=True)
-    tracking_url = models.URLField(blank=True)
+    tracking_url = models.URLField(blank=True, max_length=400)
+    shipping_cost = models.PositiveBigIntegerField(null=True, blank=True, help_text="Actual courier cost, paise")
+    shipped_at = models.DateTimeField(null=True, blank=True)
+    # Fabrication (set by staff)
+    partner_fab = models.ForeignKey("staff.PartnerFab", null=True, blank=True, on_delete=models.PROTECT, related_name="orders")
+    fab_order_number = models.CharField(max_length=80, blank=True)
+    fab_cost = models.PositiveBigIntegerField(null=True, blank=True, help_text="What the fab charges us, paise")
+    fab_expected_date = models.DateField(null=True, blank=True)
+    # Payment (set by staff until Razorpay)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    payment_reference = models.CharField(max_length=120, blank=True)
     idempotency_key = models.CharField(max_length=120, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -78,6 +90,8 @@ class DfmComment(models.Model):
     author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     author_role = models.CharField(max_length=10)  # CUSTOMER | ADMIN
     body = models.TextField(max_length=5000)
+    attachment_key = models.CharField(max_length=300, blank=True)  # screenshot in object storage
+    attachment_name = models.CharField(max_length=200, blank=True)
     is_internal = models.BooleanField(default=False, help_text="Internal notes are never shown to the customer")
     created_at = models.DateTimeField(auto_now_add=True)
 

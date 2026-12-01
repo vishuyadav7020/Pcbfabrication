@@ -10,7 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.quotes.models import Quote, RateCard, Upload, hash_token, new_token
-from apps.quotes.pricing import Spec, price_quote
+from apps.quotes.pricing import Spec, price_manual, price_quote
 from apps.quotes.services import detected_from, holidays
 from drpcb.counters import next_value
 
@@ -41,6 +41,10 @@ def price_for_checkout(quote: Quote, pincode: str):
         raise CheckoutError("This quote has expired. Re-price it with today's rates to continue.", "expired")
     if not quote.upload or quote.upload.status != Upload.Status.READY:
         raise CheckoutError("This quote has no valid Gerber files attached.", "no_files")
+    if quote.status == Quote.Status.MANUAL_PRICED:
+        m = quote.result["manual"]
+        return price_manual(spec_of(quote, pincode), quote.rate_card.parsed, m["goods_amount"], m["label"],
+                            m["dispatch_days"], m.get("cost_estimate", 0), holidays(), timezone.now())
     result = price_quote(spec_of(quote, pincode), quote.rate_card.parsed, detected_from(quote.upload),
                          holidays(), timezone.now())
     if result.status != "priced":
