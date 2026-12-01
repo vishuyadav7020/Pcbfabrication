@@ -22,8 +22,9 @@ GST invoice.
 |---|---|---|
 | 1 | Setup, design system, public pages, legal drafts, contact form | ✅ done |
 | 2 | Gerber upload + parsing + preview, pricing engine, saved quotes | ✅ done |
-| 3 | OTP login, checkout, Razorpay, orders, dashboard, emails | next |
-| 4 | Admin panel, partner fabs, margin view, rate card editor | |
+| 3 | OTP login, checkout, orders, customer dashboard | ✅ done |
+| 3b | Razorpay payments, transactional emails | later |
+| 4 | Admin panel, partner fabs, margin view, rate card editor | next |
 | 5 | GST invoices, credit notes, CSV export | |
 | 6 | SEO, analytics, Playwright E2E | |
 | 7 | Docker images, GitHub Actions, deploy to home server | |
@@ -76,7 +77,8 @@ cd packages/pcbfab && pip install -e . && pytest
 ```
 backend/            Django project
   drpcb/            settings, urls, throttles, error handler
-  apps/accounts     custom User (email login, role, DPDP consent fields)
+  apps/accounts     custom User, email one-time-code login, DPDP consent, saved addresses, GSTIN validation
+  apps/orders       checkout, orders, status workflow + audit log, DFM comments, re-upload, reorder
   apps/catalog      site settings, capabilities, FAQ, holidays + seed_demo command
   apps/contact      contact form (saved to MongoDB, emailed to admin, rate limited, honeypot)
   apps/quotes       uploads, zip safety, Gerber analysis, rate cards, pricing engine, saved quotes
@@ -123,6 +125,35 @@ data = dict(RateCard.active().data, markup_pct=25, is_placeholder=False)
 RateCard.publish(data, note="Real rates")
 ```
 
+## Accounts, checkout and orders
+
+- **Sign in** with an emailed 6-digit code (no passwords). Codes are hashed, expire after 10 minutes, allow 5
+  attempts, and only the newest code works. New accounts must give explicit consent (stored with a version).
+  In development the email is printed to the Django console. Real email arrives with the email phase.
+- **Checkout** (`/checkout/<quote>`): delivery address (saved addresses offered), optional GSTIN (format +
+  checksum, and it must match the billing state because that decides CGST/SGST vs IGST), payment method, notes.
+  The price is recomputed on the server with the quote's locked rate card and the delivery pincode; if it
+  differs from what the customer saw, the order is refused with the new total so they can confirm. A per-visit
+  idempotency key means double-clicks never create two orders. Expired quotes are re-priced with today's rates.
+- **Payment:** Razorpay is shown as "coming soon". Until then customers choose *bank transfer / pay later*
+  (`PAY_LATER_FOR_ALL`); orders are `payment_status=PENDING` and placeholder bank details are shown.
+- **Orders** get numbers like `TP26-00001` from an atomic MongoDB counter, start in `PENDING_DFM`, and lock their
+  files. Every status change goes through `apps/orders/workflow.py` and is logged with time and actor.
+  Customers can cancel before approval, re-upload fixed files or approve as-is when an order is in `DFM_ISSUES`,
+  message the engineer, and reorder (a fresh quote for the same files and specs).
+- **Dashboard** (`/account`): orders, saved quotes, profile and addresses; order pages show the timeline,
+  DFM notes, history, files, addresses, price and (once set) tracking.
+
+Until the React admin arrives (Phase 4), staff can move an order through the workflow from a Django shell:
+
+```python
+from apps.orders.models import Order, DfmComment
+from apps.orders.workflow import transition
+o = Order.objects.get(reference="TP26-00001")
+DfmComment.objects.create(order=o, author_role="ADMIN", body="Via at (45,25) is too close to the edge.")
+transition(o, "DFM_ISSUES", role="ADMIN", note="Drill too close to edge")
+```
+
 ## API
 
 | Method | Path | Notes |
@@ -141,6 +172,19 @@ RateCard.publish(data, note="Real rates")
 | POST | `/api/quotes/` | save a quote → reference, id, secret key |
 | GET | `/api/quotes/<id>/?key=` | saved quote |
 | GET | `/api/quotes/<id>/download/?key=` | signed URL for the saved quote's files |
+| POST | `/api/auth/otp/request/` | `{email}` → emails a code (rate limited per IP and per email) |
+| POST | `/api/auth/otp/verify/` | `{email, code, consent}` → signs in (creates the account with consent) |
+| GET/PATCH | `/api/auth/me/` | current user / update profile |
+| POST | `/api/auth/logout/` | |
+| GET/POST | `/api/account/addresses/` | saved addresses (PATCH/DELETE `/<id>/`) |
+| GET | `/api/account/quotes/` | the signed-in customer's saved quotes |
+| GET | `/api/states/` | states/UTs with GST state codes |
+| GET | `/api/checkout/options/?quote_id=&key=` | quote, saved addresses, payment methods |
+| POST | `/api/checkout/price/` | `{quote_id, quote_key, pincode}` → final price incl. shipping |
+| GET/POST | `/api/orders/` | list / place an order (idempotent) |
+| GET | `/api/orders/<ref>/` | order detail |
+| POST | `/api/orders/<ref>/cancel/` · `approve/` · `reupload/` · `comments/` · `reorder/` | customer actions |
+| POST | `/api/quotes/<id>/refresh/` | re-price an expired quote |
 
 Errors always come back as `{"error": "<what went wrong and what to do>", "fields": {...}}`.
 

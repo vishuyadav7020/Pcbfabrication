@@ -3,7 +3,7 @@
   "site": {
     "legal_name": "Tamric PCBs Private Limited (placeholder)",
     "brand_name": "Tamric PCBs",
-    "gstin": "06ABCDE1234F1Z5",
+    "gstin": "06ABCDE1234F1Z4",
     "address_line1": "Unit 000, Placeholder Business Park",
     "address_line2": "Sector 00, Udyog Vihar",
     "city": "Gurugram",
@@ -14,6 +14,11 @@
     "whatsapp": "918447685442",
     "phone_display": "+91 84476 85442",
     "domain": "tamricpcbs.example",
+    "bank_account_name": "Tamric PCBs Private Limited (placeholder)",
+    "bank_name": "Placeholder Bank",
+    "bank_account_number": "000000000000",
+    "bank_ifsc": "PLCH0000000",
+    "upi_id": "tamricpcbs@placeholder",
     "is_placeholder": true
   },
   "capabilities": [

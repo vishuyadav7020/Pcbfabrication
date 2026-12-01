@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.contact",
     "apps.quotes",
+    "apps.orders",
 ]
 
 MIDDLEWARE = [
@@ -104,7 +105,8 @@ REST_FRAMEWORK = {
         "contact": env("THROTTLE_CONTACT", default="5/hour"),
         "upload": env("THROTTLE_UPLOAD", default="20/hour"),
         "quote": env("THROTTLE_QUOTE", default="120/hour"),
-        "otp": env("THROTTLE_OTP", default="5/10min"),
+        "otp": env("THROTTLE_OTP", default="5/10min"),  # code requests (emails sent)
+        "otp_verify": env("THROTTLE_OTP_VERIFY", default="20/10min"),  # code checks; each code also allows 5 tries
     },
     "EXCEPTION_HANDLER": "drpcb.errors.friendly_exception_handler",
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
@@ -136,6 +138,10 @@ ADMIN_NOTIFY_EMAIL = env("ADMIN_NOTIFY_EMAIL", default="vishu21csu370@gmail.com"
 # --- Uploads & quotes -------------------------------------------------------
 UPLOAD_MAX_BYTES = env.int("UPLOAD_MAX_MB", default=25) * 1024 * 1024
 QUOTE_VALID_DAYS = env.int("QUOTE_VALID_DAYS", default=7)
+# Until Razorpay is integrated every customer may choose "bank transfer / pay later".
+# Set to False once online payment is live: then only approved business customers can.
+PAY_LATER_FOR_ALL = env.bool("PAY_LATER_FOR_ALL", default=True)
+SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", default=60 * 60 * 24 * 30)
 DOWNLOAD_URL_SECONDS = env.int("DOWNLOAD_URL_SECONDS", default=300)
 UPLOAD_STORAGE = {
     "BACKEND": env("UPLOAD_STORAGE_BACKEND", default="s3"),  # "s3" or "memory" (tests)

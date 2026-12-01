@@ -5,6 +5,7 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public fields: Record<string, string[]> = {},
+    public body: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -51,7 +52,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(body.error ?? `Request failed (${res.status}). Please try again.`, res.status, body.fields ?? {});
+    throw new ApiError(body.error ?? `Request failed (${res.status}). Please try again.`, res.status, body.fields ?? {}, body);
   }
   return body as T;
 }

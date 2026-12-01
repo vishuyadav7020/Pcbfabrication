@@ -6,6 +6,7 @@ import "./app.css";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { themeInitScript } from "./components/ThemeToggle";
+import { AuthProvider } from "./lib/auth";
 import { SEED_SITE, type Site } from "./lib/seed";
 import { useLive } from "./lib/useLive";
 
@@ -42,13 +43,13 @@ export function Layout({ children }: { children: ReactNode }) {
 export default function App() {
   const { data: site } = useLive<Site>("/api/site/", SEED_SITE);
   return (
-    <>
+    <AuthProvider>
       <Header />
       <main id="main">
         <Outlet context={{ site }} />
       </main>
       <Footer site={site} />
-    </>
+    </AuthProvider>
   );
 }
 
@@ -63,7 +64,7 @@ export function HydrateFallback() {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   return (
-    <>
+    <AuthProvider>
       <Header />
       <main id="main" className="container-page py-24 text-center">
         <p className="eyebrow">{notFound ? "Error 404" : "Something went wrong"}</p>
@@ -78,6 +79,6 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
           <Link className="btn btn-outline" to="/contact">Contact us</Link>
         </div>
       </main>
-    </>
+    </AuthProvider>
   );
 }

@@ -19,6 +19,12 @@ class SiteSettings(models.Model):
     whatsapp = models.CharField(max_length=20, help_text="Digits only with country code, e.g. 918447685442")
     phone_display = models.CharField(max_length=30, blank=True)
     domain = models.CharField(max_length=120, blank=True)
+    # Shown to customers who choose bank transfer
+    bank_account_name = models.CharField(max_length=160, blank=True)
+    bank_name = models.CharField(max_length=120, blank=True)
+    bank_account_number = models.CharField(max_length=40, blank=True)
+    bank_ifsc = models.CharField(max_length=11, blank=True)
+    upi_id = models.CharField(max_length=80, blank=True)
     is_placeholder = models.BooleanField(
         default=True, help_text="True while any business details are still placeholders"
     )

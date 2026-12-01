@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { PageHeader } from "~/components/PageHeader";
 import { BoardPreview } from "~/components/quote/BoardPreview";
@@ -59,6 +59,7 @@ export default function Quote() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedQuote | null>(null);
   const priceAbort = useRef<AbortController | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     api<QuoteOptions>("/api/quote/options/")
@@ -138,8 +139,8 @@ export default function Quote() {
     }
   }
 
-  async function save() {
-    if (!upload) return;
+  async function save(): Promise<SavedQuote | null> {
+    if (!upload) return null;
     setSaving(true);
     setSaveError(null);
     try {
@@ -153,11 +154,18 @@ export default function Quote() {
         },
       });
       setSaved(q);
+      return q;
     } catch (e) {
       setSaveError(e instanceof ApiError ? e.message : "Couldn't save the quote. Please try again.");
+      return null;
     } finally {
       setSaving(false);
     }
+  }
+
+  async function proceed() {
+    const q = saved ?? (await save());
+    if (q) navigate(`/checkout/${q.id}?key=${q.key}`);
   }
 
   const savedUrl = saved ? `/quote/saved/${saved.id}?key=${saved.key}` : null;
@@ -230,7 +238,7 @@ export default function Quote() {
                       </div>
                       <button
                         type="button"
-                        className="btn btn-primary w-full"
+                        className={`btn w-full ${result?.status === "manual" ? "btn-primary" : "btn-outline"}`}
                         onClick={save}
                         disabled={saving || !result || Object.keys(errors).length > 0 || (result.status === "manual" && !email)}
                       >
@@ -249,10 +257,16 @@ export default function Quote() {
                       </Link>
                     </div>
                   )}
-                  <button type="button" className="btn btn-outline w-full" disabled title="Coming soon">
-                    Proceed to checkout
-                  </button>
-                  <p className="text-center text-xs text-muted">Online checkout is coming soon. Save your quote and we'll be in touch.</p>
+                  {result?.status !== "manual" && (
+                    <button
+                      type="button"
+                      className="btn btn-primary w-full"
+                      onClick={proceed}
+                      disabled={!upload || !result || saving || pricePending || Object.keys(errors).length > 0}
+                    >
+                      Proceed to checkout
+                    </button>
+                  )}
                 </div>
               </div>
             </aside>

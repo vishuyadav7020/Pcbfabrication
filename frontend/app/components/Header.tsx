@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 
+import { useAuth } from "~/lib/auth";
+
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
@@ -24,6 +26,10 @@ export function Logo() {
 export function Header() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  const account = user
+    ? { to: "/account", label: "Dashboard" }
+    : { to: `/login${pathname.startsWith("/login") ? "" : `?next=${encodeURIComponent(pathname)}`}`, label: "Sign in" };
   useEffect(() => setOpen(false), [pathname]);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -47,6 +53,9 @@ export function Header() {
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <NavLink to={account.to} className="hidden rounded-md px-3 py-2 font-medium hover:text-accent-text md:inline-block">
+            {account.label}
+          </NavLink>
           <Link to="/quote" className="btn btn-primary hidden sm:inline-flex">
             Get a quote
           </Link>
@@ -72,6 +81,9 @@ export function Header() {
                 {n.label}
               </NavLink>
             ))}
+            <NavLink to={account.to} className={linkClass}>
+              {account.label}
+            </NavLink>
             <Link to="/quote" className="btn btn-primary my-2">
               Get a quote
             </Link>

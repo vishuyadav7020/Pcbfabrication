@@ -4,7 +4,7 @@
 """
 
 from rest_framework import status
-from rest_framework.exceptions import Throttled, ValidationError
+from rest_framework.exceptions import NotAuthenticated, Throttled, ValidationError
 from rest_framework.views import exception_handler
 
 
@@ -15,6 +15,9 @@ def friendly_exception_handler(exc, context):
     if isinstance(exc, Throttled):
         wait = int(exc.wait or 60)
         response.data = {"error": f"Too many requests. Please try again in about {max(wait // 60, 1)} minute(s)."}
+    elif isinstance(exc, NotAuthenticated):
+        response.status_code = status.HTTP_401_UNAUTHORIZED
+        response.data = {"error": "Please sign in to continue.", "code": "not_authenticated"}
     elif isinstance(exc, ValidationError):
         response.data = {"error": "Please correct the highlighted fields and try again.", "fields": response.data}
     elif response.status_code == status.HTTP_403_FORBIDDEN:

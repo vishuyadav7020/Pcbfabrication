@@ -106,8 +106,15 @@ export default function SavedQuotePage() {
           )}
           <PriceSummary result={quote.result} pending={false} error={null} />
           <p className="text-xs text-muted">Priced with rate card v{quote.rate_card_version}. Prices are locked for the validity period.</p>
-          <button type="button" className="btn btn-outline w-full" disabled>Proceed to checkout</button>
-          <p className="text-center text-xs text-muted">Online checkout is coming soon.</p>
+          {quote.status === "PRICED" || quote.status === "MANUAL_PRICED" ? (
+            <Link to={`/checkout/${id}?key=${encodeURIComponent(key)}`} className="btn btn-primary w-full">
+              {quote.expired ? "Re-price & checkout" : "Proceed to checkout"}
+            </Link>
+          ) : quote.status === "ORDERED" ? (
+            <Link to="/account" className="btn btn-outline w-full">Ordered: view in dashboard</Link>
+          ) : (
+            <p className="text-sm text-muted">We'll email you a manual price within one working day.</p>
+          )}
           <Link to="/quote" className="block text-center text-sm text-accent-text underline">Start a new quote</Link>
         </aside>
       </div>
