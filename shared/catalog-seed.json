@@ -1,0 +1,179 @@
+{
+  "_comment": "Single source of placeholder catalog content. Used by `manage.py seed_demo` and as the frontend's build-time fallback. Business details are PLACEHOLDERS.",
+  "site": {
+    "legal_name": "DRPcb Technologies Private Limited (placeholder)",
+    "brand_name": "DRPcb",
+    "gstin": "06ABCDE1234F1Z5",
+    "address_line1": "Unit 000, Placeholder Business Park",
+    "address_line2": "Sector 00, Udyog Vihar",
+    "city": "Gurugram",
+    "state": "Haryana",
+    "state_code": "06",
+    "pincode": "122001",
+    "email": "vishu21csu370@gmail.com",
+    "whatsapp": "918447685442",
+    "phone_display": "+91 84476 85442",
+    "domain": "drpcb.example",
+    "is_placeholder": true
+  },
+  "capabilities": [
+    {
+      "category": "Board",
+      "parameter": "Layer count",
+      "value": "1, 2, 4, 6",
+      "notes": "8+ layers on request"
+    },
+    {
+      "category": "Board",
+      "parameter": "Material",
+      "value": "FR-4, Tg 135–150",
+      "notes": "High-Tg on request"
+    },
+    {
+      "category": "Board",
+      "parameter": "Max board size",
+      "value": "400 × 500 mm",
+      "notes": "1–2 layers; 4–6 layers: 300 × 400 mm"
+    },
+    {
+      "category": "Board",
+      "parameter": "Min board size",
+      "value": "6 × 6 mm",
+      "notes": "Smaller boards are panelised"
+    },
+    {
+      "category": "Board",
+      "parameter": "Thickness",
+      "value": "0.8 / 1.0 / 1.2 / 1.6 / 2.0 mm",
+      "notes": "Tolerance ±10%"
+    },
+    {
+      "category": "Copper",
+      "parameter": "Outer copper weight",
+      "value": "1 oz / 2 oz",
+      "notes": "35 / 70 µm finished"
+    },
+    {
+      "category": "Copper",
+      "parameter": "Min trace / space",
+      "value": "0.127 / 0.127 mm (5/5 mil)",
+      "notes": "6/6 mil recommended for Economy"
+    },
+    {
+      "category": "Copper",
+      "parameter": "Min annular ring",
+      "value": "0.15 mm",
+      "notes": ""
+    },
+    {
+      "category": "Drilling",
+      "parameter": "Min drill (PTH)",
+      "value": "0.30 mm",
+      "notes": "0.20 mm on Express with surcharge"
+    },
+    {
+      "category": "Drilling",
+      "parameter": "Max drill",
+      "value": "6.3 mm",
+      "notes": "Larger holes are routed"
+    },
+    {
+      "category": "Drilling",
+      "parameter": "Hole tolerance",
+      "value": "PTH ±0.08 mm, NPTH ±0.05 mm",
+      "notes": ""
+    },
+    {
+      "category": "Finish",
+      "parameter": "Surface finish",
+      "value": "HASL lead-free, ENIG",
+      "notes": ""
+    },
+    {
+      "category": "Finish",
+      "parameter": "Solder mask colours",
+      "value": "Green, black, blue, red, white",
+      "notes": "Green is fastest"
+    },
+    {
+      "category": "Finish",
+      "parameter": "Silkscreen colours",
+      "value": "White, black",
+      "notes": "Min line width 0.15 mm"
+    },
+    {
+      "category": "Quality",
+      "parameter": "Electrical test",
+      "value": "Flying probe, 100%",
+      "notes": "Included by default"
+    },
+    {
+      "category": "Quality",
+      "parameter": "Incoming inspection",
+      "value": "Visual + dimensional sampling",
+      "notes": "By DRPcb in Gurugram"
+    },
+    {
+      "category": "Files",
+      "parameter": "Accepted formats",
+      "value": "Gerber RS-274X / X2 + Excellon, ZIP ≤ 25 MB",
+      "notes": "KiCad, Altium, EasyEDA, Eagle"
+    }
+  ],
+  "faqs": [
+    {
+      "question": "Do you run your own factory?",
+      "answer": "Not yet. We review every design ourselves (DFM/CAM), place the order with a vetted partner fab in India (Express) or overseas (Economy), inspect the boards when they arrive, and ship them to you with a GST invoice. You deal with one Indian company throughout.",
+      "category": "General",
+      "show_on_home": true
+    },
+    {
+      "question": "What files do I need to upload?",
+      "answer": "A single ZIP with your Gerber files (RS-274X or X2) and Excellon drill files. Include the board outline layer. Exports from KiCad, Altium, EasyEDA and Eagle all work.",
+      "category": "Files",
+      "show_on_home": true
+    },
+    {
+      "question": "What is a DFM review?",
+      "answer": "Design for Manufacturing. Before anything is fabricated an engineer checks trace widths, spacing, drill sizes, annular rings, solder mask and outline against the factory's capabilities. If we find a problem we pause the order and explain what to fix — you're never charged for a board we expect to fail.",
+      "category": "Engineering",
+      "show_on_home": true
+    },
+    {
+      "question": "What's the difference between Express and Economy?",
+      "answer": "Express boards are made by partner fabs in India and usually dispatch in a few working days. Economy boards are made overseas: cheaper, but they take longer because of shipping and customs. Both get the same DFM review and inspection.",
+      "category": "Ordering",
+      "show_on_home": true
+    },
+    {
+      "question": "Do you provide a GST invoice?",
+      "answer": "Yes. Every order gets a GST invoice (HSN 8534). Add your GSTIN at checkout to claim input-tax credit.",
+      "category": "Billing",
+      "show_on_home": true
+    },
+    {
+      "question": "How do I pay?",
+      "answer": "UPI, cards and netbanking through Razorpay. Approved business customers can pay by bank transfer.",
+      "category": "Billing",
+      "show_on_home": false
+    },
+    {
+      "question": "What happens if my boards are faulty?",
+      "answer": "Tell us within 7 days of delivery with photos. If the fault is a manufacturing defect we'll remake the boards or refund you. See the refund policy for details.",
+      "category": "Ordering",
+      "show_on_home": false
+    },
+    {
+      "question": "Do you do assembly (PCBA)?",
+      "answer": "Not yet. PCB assembly is coming soon — contact us if you'd like to be told when it launches.",
+      "category": "General",
+      "show_on_home": false
+    },
+    {
+      "question": "How long do you keep my files?",
+      "answer": "We delete uploaded design files 12 months after delivery unless you choose to keep them for reorders. Invoices are kept as required by law.",
+      "category": "Privacy",
+      "show_on_home": false
+    }
+  ]
+}
