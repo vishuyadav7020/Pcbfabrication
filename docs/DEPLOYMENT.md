@@ -1,204 +1,182 @@
-# Deploying LaminixPCB on your laptop server
+# Deploying LaminixPCB
 
-This guide takes a Windows laptop (e.g. an HP) from nothing to a live, auto-updating website.
-Linux laptops follow the same steps, minus the WSL part.
+Target: the Ubuntu 24.04 server `vishuserver@192.168.1.20`, which also runs **Spectacle3D**.
+LaminixPCB is a separate Docker Compose project (`laminixpcb`) with its own network, volumes, runner
+and Cloudflare Tunnel, so the two sites never touch each other.
 
 ```
-Visitors ──HTTPS──▶ Cloudflare (your domain) ══ tunnel ══▶ laptop: docker compose
-                                                            web (nginx) → backend (Django)
-                                                                        → mongo, s3 (files), redis
-GitHub: push to main ─▶ tests ─▶ build images (ghcr.io) ─▶ runner on the laptop pulls & restarts
+Visitors ─HTTPS─▶ Cloudflare ══ tunnel (laminixpcb-cloudflared) ══▶ web:80 (nginx)
+                                                                    ├─ /api ─▶ backend (Django)
+                                                                    └─ /drpcb-uploads ─▶ s3 (SeaweedFS)
+                                                          backend ─▶ mongo (own, 512 MB cache), redis
+GitHub: push to main ─▶ CI tests ─▶ images to ghcr.io ─▶ runner "laminixpcb" on the server ─▶ compose pull + up
 ```
 
-Nothing on your home network has to be opened: the Cloudflare Tunnel and the GitHub runner both
-connect **out** from the laptop.
+| On the server | Spectacle3D (existing) | LaminixPCB |
+|---|---|---|
+| Folder | (its own) | `~/laminixpcb` (`.env`, `docker-compose.yml`, `scripts/`, `backups/`) |
+| Published port | `127.0.0.1:80` | `127.0.0.1:8080` (only `web`; MongoDB/storage/Redis are internal) |
+| MongoDB | `spectacle3d-mongo` on `127.0.0.1:27017` | `laminixpcb-mongo-1`, no published port |
+| GitHub runner | `~/actions-runner` (repo Spectacle3D) | `~/actions-runner-laminixpcb` (repo pcbfabrication, label `laminixpcb`) |
+| Cloudflare Tunnel | `spectacle3d-cloudflared` | `laminixpcb-cloudflared-1` (separate tunnel + token) |
+| Images | Docker Hub `vishu7020/spectacle3d-*` | `ghcr.io/vishuyadav7020/laminixpcb-{backend,web}` |
+
+Nothing here needs SSH from outside or open router ports: the runner and the tunnel connect **out**.
 
 ---
 
-## 0. What you need
+## 1. Register a second GitHub runner (once, ~3 min)
 
-- The laptop, plugged in, **never sleeping** (Windows: Settings → System → Power → *Screen and
-  sleep*: "Never" when plugged in; also set *lid close* to "Do nothing" in Control Panel → Power Options).
-- 8 GB RAM or more and ~20 GB free disk.
-- A GitHub account with access to `vishuyadav7020/pcbfabrication`.
-- For a public website: a domain (e.g. `laminixpcb.in`) and a free Cloudflare account. You can skip
-  this and test on your own network first.
-
-## 1. Install Docker and Ubuntu (one time, ~20 minutes)
-
-1. **WSL with Ubuntu**: open *PowerShell as Administrator* and run:
-   ```powershell
-   wsl --install -d Ubuntu-24.04
-   ```
-   Restart when asked, then open **Ubuntu** from the Start menu and create a Linux user + password.
-2. **Docker Desktop**: install from docker.com. In Docker Desktop → Settings:
-   - *General*: tick **Start Docker Desktop when you sign in** and **Use the WSL 2 based engine**.
-   - *Resources → WSL integration*: turn on **Ubuntu-24.04**.
-3. In the Ubuntu window, check it works:
-   ```bash
-   docker run --rm hello-world
-   ```
-
-> Everything below is typed in the **Ubuntu** window, not PowerShell.
-
-## 2. First start (test it on the laptop)
+GitHub → **vishuyadav7020/pcbfabrication → Settings → Actions → Runners → New self-hosted runner →
+Linux, x64**. On the server, run GitHub's commands **in a new folder** (keep `~/actions-runner` for
+Spectacle3D as it is):
 
 ```bash
-sudo apt-get update && sudo apt-get install -y git python3
-git clone https://github.com/vishuyadav7020/pcbfabrication.git ~/pcbfabrication-src
-cd ~/pcbfabrication-src
-git checkout main          # or drpcb-website until it is merged
-
-mkdir -p ~/laminixpcb
-cp docker-compose.yml ~/laminixpcb/
-cp -r scripts ~/laminixpcb/
-cp .env.production.example ~/laminixpcb/.env
+mkdir ~/actions-runner-laminixpcb && cd ~/actions-runner-laminixpcb
+# paste GitHub's "Download" commands here (curl … tar xzf …), then:
+./config.sh --url https://github.com/vishuyadav7020/pcbfabrication --token <TOKEN FROM GITHUB PAGE> \
+            --name laminix-server --labels laminixpcb --work _work --unattended
+sudo ./svc.sh install && sudo ./svc.sh start
 ```
 
-Edit `~/laminixpcb/.env` (`nano ~/laminixpcb/.env`, save with Ctrl+O, exit with Ctrl+X):
+The runner runs as `vishuserver`, who already uses Docker for Spectacle3D. Check with `docker ps`
+(no sudo). The runner should show **Idle** on the GitHub Runners page.
 
-| Setting | Value |
+## 2. Create the settings file (once)
+
+```bash
+mkdir -p ~/laminixpcb/backups && cd ~/laminixpcb
+cat > .env <<EOF
+SITE_URL=http://192.168.1.20:8080
+HTTP_PORT=8080
+HTTP_BIND=0.0.0.0
+DJANGO_DEBUG=0
+DJANGO_SECRET_KEY=$(openssl rand -base64 48 | tr -d '\n/+=')
+DJANGO_ALLOWED_HOSTS=192.168.1.20,localhost,127.0.0.1
+DJANGO_CSRF_TRUSTED_ORIGINS=http://192.168.1.20:8080,http://localhost:8080
+SECURE_COOKIES=0
+SECURE_HSTS_SECONDS=0
+MONGODB_DB=laminixpcb
+LOG_LEVEL=INFO
+SEED_ON_START=1
+ADMIN_EMAIL=vishu21csu370@gmail.com
+S3_PUBLIC_URL=http://192.168.1.20:8080
+S3_BUCKET=drpcb-uploads
+S3_ACCESS_KEY=laminix-storage
+S3_SECRET_KEY=$(openssl rand -base64 32 | tr -d '\n/+=')
+EMAIL_HOST=
+DEFAULT_FROM_EMAIL=LaminixPCB <no-reply@laminixpcb.example>
+ADMIN_NOTIFY_EMAIL=vishu21csu370@gmail.com
+PAY_LATER_FOR_ALL=1
+CLOUDFLARE_TUNNEL_TOKEN=
+IMAGE_PREFIX=ghcr.io/vishuyadav7020/laminixpcb
+IMAGE_TAG=latest
+EOF
+chmod 600 .env
+```
+
+This first configuration serves the site on your home network at **http://192.168.1.20:8080** so
+you can test it before going public. (All settings are explained in `.env.production.example`.)
+
+## 3. GitHub settings (once)
+
+**Settings → Secrets and variables → Actions → Variables → New repository variable**:
+
+| Name | Value |
 |---|---|
-| `DJANGO_SECRET_KEY` | output of `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` |
-| `S3_SECRET_KEY` | output of `python3 -c "import secrets; print(secrets.token_urlsafe(32))"` |
-| `ADMIN_EMAIL` | your email, which gets the staff (admin) account |
-| everything else | leave as is for now (site at `http://localhost:8080`) |
+| `SITE_URL` | `http://192.168.1.20:8080` for now; later `https://<your domain>` |
+| `DEPLOY_DIR` | `~/laminixpcb` (optional, this is the default) |
 
-Build the two images from the source (first time takes a few minutes), then start everything from
-the deploy folder:
+The `production` environment is created automatically by the first deploy. Optionally add yourself as
+a *required reviewer* there to approve each deploy.
+
+## 4. Deploy
+
+Push or merge to **`main`**. **Actions → Deploy** runs:
+
+1. **test**: backend (with a real MongoDB), parser and frontend tests.
+2. **images**: builds `laminixpcb-backend` and `laminixpcb-web`, pushes them to ghcr.io tagged `latest`
+   and the commit SHA.
+3. **deploy** (on the server's runner): copies `docker-compose.yml` and `scripts/` into `~/laminixpcb`,
+   pulls the new images, runs `docker compose up -d` and waits for `/api/health/`. It starts the
+   tunnel too once `CLOUDFLARE_TUNNEL_TOKEN` is set. If the health check fails, the job fails and shows
+   the logs.
+
+On the first start the backend migrates the database, creates the upload bucket, seeds placeholder
+content and gives `ADMIN_EMAIL` staff access.
+
+Open **http://192.168.1.20:8080** from any device on your Wi-Fi. To sign in (no email server yet),
+enter your email on */login* and read the code on the server:
 
 ```bash
-cd ~/pcbfabrication-src
-docker compose --env-file ~/laminixpcb/.env build      # makes the backend and web images locally
-
-cd ~/laminixpcb
-docker compose up -d --no-build
-docker compose ps                                       # all five services should become "healthy"
+cd ~/laminixpcb && docker compose logs backend | grep "sign-in code" | tail -1
 ```
 
-(Once automatic deploys are set up (step 4), GitHub builds the images and you never need the build step.)
+You'll land in **/admin**. Before real customers: *Business details*, *Rate card*, *Couriers*.
 
-Open **http://localhost:8080** in Chrome on the laptop. To sign in (no email server yet), click
-*Sign in*, enter your `ADMIN_EMAIL`, then read the code from the log:
+## 5. Go public with HTTPS
 
-```bash
-docker compose --project-directory ~/laminixpcb logs backend | grep "sign-in code"
-```
-
-You'll land in **/admin**. Before real customers: enter your real details in *Business details*,
-your rates in *Rate card*, and the couriers' tracking links in *Couriers*.
-
-**Other devices on your Wi-Fi:** find the laptop's IP (`ipconfig` in PowerShell, e.g. `192.168.1.20`).
-For phones to work, put that address in `.env`:
-`SITE_URL=http://192.168.1.20:8080`, `S3_PUBLIC_URL=http://192.168.1.20:8080`, add `192.168.1.20` to
-`DJANGO_ALLOWED_HOSTS` and `http://192.168.1.20:8080` to `DJANGO_CSRF_TRUSTED_ORIGINS`, then
-`docker compose --project-directory ~/laminixpcb up -d`. Windows may ask to allow Docker through the firewall.
-
-## 3. Go public with HTTPS (Cloudflare Tunnel)
-
-1. Buy the domain and add it to Cloudflare (Cloudflare shows the two nameservers to set at your registrar).
-2. Cloudflare dashboard → **Zero Trust → Networks → Tunnels → Create a tunnel** → *Cloudflared* →
-   name it `laminixpcb`. On the install screen, **copy the token** (the long string after `--token`).
-   You don't need to install anything; Docker runs it.
-3. In the tunnel's **Public hostname** tab add:
-   - Subdomain *(empty)*, Domain `laminixpcb.in`, Service **HTTP** → `web:80`
-   - (optional) Subdomain `www`, same service.
-4. Update `~/laminixpcb/.env`:
+1. Add your domain to Cloudflare (the same account as Spectacle3D is fine).
+2. **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, name `laminixpcb`, copy the
+   **token**. Under **Public hostname** add your domain → Service **HTTP** `web:80`.
+   (`web:80` is the LaminixPCB nginx container, reachable from its own tunnel container.)
+3. Edit `~/laminixpcb/.env`:
    ```ini
    SITE_URL=https://laminixpcb.in
    S3_PUBLIC_URL=https://laminixpcb.in
-   DJANGO_ALLOWED_HOSTS=laminixpcb.in,www.laminixpcb.in,localhost
+   DJANGO_ALLOWED_HOSTS=laminixpcb.in,www.laminixpcb.in,localhost,127.0.0.1
    DJANGO_CSRF_TRUSTED_ORIGINS=https://laminixpcb.in,https://www.laminixpcb.in
    SECURE_COOKIES=1
-   HTTP_BIND=127.0.0.1           # only the tunnel (and the laptop) can reach the site
-   CLOUDFLARE_TUNNEL_TOKEN=<paste the token>
+   HTTP_BIND=127.0.0.1
+   CLOUDFLARE_TUNNEL_TOKEN=<token>
    ```
-5. Restart with the tunnel:
-   ```bash
-   docker compose --project-directory ~/laminixpcb --profile tunnel up -d
-   ```
-6. Open https://laminixpcb.in. Once you're happy it stays on HTTPS, set `SECURE_HSTS_SECONDS=31536000`.
+4. Set the GitHub variable `SITE_URL=https://laminixpcb.in`, then re-run **Actions → Deploy →
+   Run workflow** (or push to main).
+5. Once HTTPS works well, set `SECURE_HSTS_SECONDS=31536000` and redeploy.
 
-## 4. Automatic deploys from GitHub
-
-After this, merging into `main` updates the live site by itself.
-
-1. **Repository variables**: GitHub → repo → *Settings → Secrets and variables → Actions → Variables*:
-   - `SITE_URL` = `https://laminixpcb.in` (or `http://localhost:8080` while testing)
-   - `DEPLOY_DIR` = `~/laminixpcb`
-2. **Environment**: *Settings → Environments → New environment* → `production`. Optional: add yourself
-   as a *required reviewer* to approve each deploy.
-3. **Runner on the laptop**: *Settings → Actions → Runners → New self-hosted runner* → **Linux, x64**.
-   In the Ubuntu window, run the commands GitHub shows (download, then `./config.sh …`). When
-   `config.sh` asks for **labels**, type `laminixpcb`. Then install it as a service so it survives reboots:
-   ```bash
-   sudo ./svc.sh install && sudo ./svc.sh start
-   ```
-   (WSL needs systemd for services: if `svc.sh` complains, run
-   `echo -e "[boot]\nsystemd=true" | sudo tee /etc/wsl.conf`, then `wsl --shutdown` in PowerShell and reopen Ubuntu.)
-4. Let the runner use Docker: `sudo usermod -aG docker $USER`, then restart the runner service.
-5. Push or merge to `main` → **Actions** tab → *Deploy*: `test` → `images` → `deploy`. The deploy job
-   copies the latest `docker-compose.yml`, pulls the new images (tagged with the commit), restarts and
-   waits until `/api/health/` is OK. If anything fails, the old containers keep running.
-
-The images are private packages under your GitHub account; the workflow's built-in token can both push
-and pull them, so no extra passwords are needed.
-
-**Make WSL start with Windows** (so the runner and containers come back after a reboot): Docker Desktop
-starts the containers itself (they use `restart: unless-stopped`). For the runner, create a Windows
-*Task Scheduler* task "At log on" running `wsl.exe -d Ubuntu-24.04 -u root service actions.runner.* start`,
-or simply keep the Ubuntu window open.
-
-## 5. Backups
+## 6. Backups
 
 ```bash
-cd ~/laminixpcb && ./scripts/backup.sh        # writes backups/mongo-….archive.gz and files-….tar.gz
+cd ~/laminixpcb && ./scripts/backup.sh
+crontab -e     # add:  30 2 * * * cd ~/laminixpcb && ./scripts/backup.sh >> backups/backup.log 2>&1
 ```
 
-Schedule it nightly at 02:30 with `crontab -e`:
+Copy `~/laminixpcb/backups/` off the server regularly (e.g. `scp` to your PC, or rclone to Google Drive).
+Restore: `./scripts/restore.sh backups/mongo-….archive.gz backups/files-….tar.gz`.
 
-```
-30 2 * * * cd ~/laminixpcb && ./scripts/backup.sh >> backups/backup.log 2>&1
-```
-
-Copy `~/laminixpcb/backups` off the laptop regularly (Windows path:
-`\\wsl$\Ubuntu-24.04\home\<you>\laminixpcb\backups`, e.g. into Google Drive). Restore with:
-
-```bash
-./scripts/restore.sh backups/mongo-YYYYmmdd-HHMMSS.archive.gz backups/files-YYYYmmdd-HHMMSS.tar.gz
-```
-
-## 6. Everyday commands
-
-Run from `~/laminixpcb`:
+## 7. Everyday commands (in `~/laminixpcb`)
 
 | Task | Command |
 |---|---|
-| Status | `docker compose ps` |
-| Logs (live) | `docker compose logs -f backend web` |
+| Status / memory | `docker compose ps` · `docker stats --no-stream` |
+| Logs | `docker compose logs -f backend web` |
 | Sign-in codes (until email is set up) | `docker compose logs backend \| grep "sign-in code"` |
 | Restart | `docker compose restart` |
-| Stop / start | `docker compose down` / `docker compose up -d` (data is kept in Docker volumes) |
+| Stop / start (data is kept) | `docker compose down` / `docker compose up -d` |
 | Make someone staff | `docker compose exec backend python manage.py make_admin name@example.com` |
-| Django admin (emergencies) | create a superuser: `docker compose exec backend python manage.py createsuperuser`, then `/django-admin/` |
-| Roll back to an earlier version | `IMAGE_TAG=<older commit sha> docker compose pull backend web && IMAGE_TAG=<older commit sha> docker compose up -d` |
+| Roll back | `IMAGE_TAG=<older sha> docker compose pull backend web && IMAGE_TAG=<older sha> docker compose up -d` |
+| Runner status | `cd ~/actions-runner-laminixpcb && sudo ./svc.sh status` |
 
-## 7. Troubleshooting
+The images are private packages. Automatic deploys log in by themselves; for a **manual** pull or
+rollback, log in once with a GitHub token that has `read:packages`
+(GitHub → Settings → Developer settings → Personal access tokens):
+`echo <token> | docker login ghcr.io -u vishuyadav7020 --password-stdin`.
+
+## 8. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Upload says "Upload failed" or preview missing | `S3_PUBLIC_URL` must be exactly the address in the browser bar (scheme, host and port). |
-| Can't stay signed in / "CSRF" errors | Over plain `http://` set `SECURE_COOKIES=0`; over `https://` set it to `1`. The address must be in `DJANGO_CSRF_TRUSTED_ORIGINS`. |
-| "Bad Request (400)" | Add the host name to `DJANGO_ALLOWED_HOSTS`. |
-| A service is "unhealthy" | `docker compose logs <service>`; most often a typo in `.env`. |
-| Deploy job waits forever for a runner | The laptop is off/asleep or the runner service stopped (`sudo ./svc.sh status`). |
-| No sign-in email arrives | Expected until email is configured: read the code from the logs (above). |
+| Deploy job stuck at "Waiting for a runner" | Runner not registered with label `laminixpcb`, or stopped (`sudo ./svc.sh status`). |
+| Deploy fails: `.env is missing` | Do step 2. |
+| Upload fails / no board preview | `S3_PUBLIC_URL` must equal the address in the browser bar exactly. |
+| Signed out immediately / CSRF error | Over `http://` use `SECURE_COOKIES=0`; over `https://` use `1`. The address must be in `DJANGO_CSRF_TRUSTED_ORIGINS`. |
+| "Bad Request (400)" | Add the host to `DJANGO_ALLOWED_HOSTS`. |
+| Can't open http://192.168.1.20:8080 | `HTTP_BIND=0.0.0.0` in `.env`, then `docker compose up -d`; if `ufw` is active: `sudo ufw allow 8080/tcp`. |
 
-## 8. Security checklist
+## 9. Security checklist
 
-- [ ] Strong `DJANGO_SECRET_KEY` and `S3_SECRET_KEY`; `.env` never committed or shared.
-- [ ] `SECURE_COOKIES=1` and `HTTP_BIND=127.0.0.1` once public through the tunnel.
-- [ ] Only `web` publishes a port; MongoDB, storage and Redis are internal to Docker.
-- [ ] Windows updates on, laptop disk encryption (BitLocker) on.
-- [ ] Nightly backups copied off the laptop, and a restore tried once.
-- [ ] Placeholder business details, bank details and rate card replaced in */admin*.
+- [ ] `.env` has fresh random secrets and `chmod 600`; never committed.
+- [ ] Public via the tunnel: `SECURE_COOKIES=1`, `HTTP_BIND=127.0.0.1` (and close any `ufw` 8080 rule).
+- [ ] Only `web` publishes a port; MongoDB, storage and Redis are internal.
+- [ ] Nightly backups copied off the server; a restore tried once.
+- [ ] Placeholder business/bank details, rate card and courier links replaced in */admin*.
