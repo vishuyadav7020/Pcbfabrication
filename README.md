@@ -27,9 +27,29 @@ GST invoice.
 | 4 | Admin panel, partner fabs, couriers, margin view, rate card editor, CSV export | ✅ done |
 | 5 | GST invoices, credit notes | next |
 | 6 | SEO, analytics, Playwright E2E | |
-| 7 | Docker images, GitHub Actions, deploy to home server | |
+| 7 | Docker images, docker compose, GitHub Actions, deploy to laptop server | ✅ done |
 
-## Run locally
+## Deploy
+
+Production runs with **Docker Compose** (nginx + Django + MongoDB + SeaweedFS + Redis, optional Cloudflare Tunnel)
+and deploys automatically from GitHub Actions to a self-hosted runner on the server.
+Step-by-step guide for a Windows laptop: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+
+```bash
+cp .env.production.example .env   # set secrets, ADMIN_EMAIL, URLs
+docker compose up -d --build      # http://localhost:8080
+```
+
+| File | Purpose |
+|---|---|
+| `docker-compose.yml` | the production stack; only `web` publishes a port |
+| `backend/Dockerfile`, `frontend/Dockerfile` | images (non-root backend, health checks) |
+| `deploy/nginx/` | routes `/api` to Django and the upload bucket to storage, security headers, caching |
+| `.github/workflows/ci.yml` | tests on every push and pull request |
+| `.github/workflows/deploy.yml` | on `main`: tests → images to ghcr.io → deploy on the laptop runner |
+| `scripts/backup.sh`, `scripts/restore.sh` | database + uploaded files backup and restore |
+
+## Run locally (development)
 
 Prerequisites: Python 3.12+, Node 22+, Docker (for MongoDB).
 

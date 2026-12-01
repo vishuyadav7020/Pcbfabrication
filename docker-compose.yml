@@ -1,0 +1,114 @@
+# LaminixPCB production stack.
+#
+#   cp .env.production.example .env      # then edit secrets and URLs
+#   docker compose up -d                  # uses images from GitHub (ghcr.io)
+#   docker compose up -d --build          # or build them locally from this checkout
+#   docker compose --profile tunnel up -d # also start the Cloudflare Tunnel
+#
+# Only the `web` service publishes a port. MongoDB, storage and Redis are reachable
+# only inside the private Docker network.
+
+name: laminixpcb
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  mongo:
+    image: mongo:8.0
+    <<: [*restart, *logging]
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initialise the single-node replica set on first start, then report primary.
+      test: ["CMD", "mongosh", "--quiet", "--eval",
+             "try { rs.status().myState === 1 ? quit(0) : quit(1) } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}); quit(1) }"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    <<: [*restart, *logging]
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        printf '{"identities":[{"name":"laminix","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json
+        # 512 MB volumes, up to 100 (= 50 GB). Volume files grow as data is written.
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=512 -volume.max=100
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/status || wget -q -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  redis:
+    image: redis:7.4-alpine
+    <<: [*restart, *logging]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    image: ${IMAGE_PREFIX:-ghcr.io/vishuyadav7020/laminixpcb}-backend:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    <<: [*restart, *logging]
+    env_file: .env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT_URL: http://s3:8333
+      UPLOAD_STORAGE_BACKEND: s3
+      NUM_PROXIES: "1"
+    depends_on:
+      mongo: { condition: service_healthy }
+      s3: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/vishuyadav7020/laminixpcb}-web:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_SITE_URL: ${SITE_URL:-http://localhost:8080}
+    <<: [*restart, *logging]
+    environment:
+      S3_BUCKET: ${S3_BUCKET:-drpcb-uploads}
+    ports:
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-8080}:80"
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Public HTTPS without opening router ports. Start with: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    profiles: ["tunnel"]
+    <<: [*restart, *logging]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+
+volumes:
+  mongo-data:
+  s3-data:

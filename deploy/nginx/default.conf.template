@@ -1,0 +1,63 @@
+# Rendered by the nginx image at start-up (envsubst): ${S3_BUCKET}, ${BACKEND_UPSTREAM}, ${S3_UPSTREAM}.
+
+# Real client IP: Cloudflare Tunnel sends CF-Connecting-IP; otherwise use the TCP peer.
+map $http_cf_connecting_ip $client_ip {
+    ""      $remote_addr;
+    default $http_cf_connecting_ip;
+}
+# Scheme as seen by the visitor (https when behind Cloudflare).
+map $http_x_forwarded_proto $visitor_proto {
+    ""      $scheme;
+    default $http_x_forwarded_proto;
+}
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    absolute_redirect off;  # keep the visitor's host:port in any redirect
+    client_max_body_size 26m;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    include /etc/nginx/snippets/security-headers.conf;
+
+    location = /healthz { access_log off; return 200 "ok\n"; }
+
+    # Django API, Django admin and its static files
+    location ~ ^/(api|django-admin|django-static)/ {
+        proxy_pass http://${BACKEND_UPSTREAM};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $client_ip;
+        proxy_set_header X-Forwarded-Proto $visitor_proto;
+        proxy_read_timeout 120s;
+    }
+
+    # Gerber uploads/downloads go straight to object storage. Host is preserved
+    # because presigned download URLs are signed for the public host name.
+    # Matches /<bucket> (presigned POST target) and /<bucket>/<key> (downloads).
+    location ~ ^/${S3_BUCKET}(/|$) {
+        proxy_pass http://${S3_UPSTREAM};
+        proxy_set_header Host $http_host;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
+    # Hashed build assets: cache forever
+    location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Prerendered pages, then the SPA shell for everything else (/account, /admin, ...)
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/index.html /__spa-fallback.html;
+    }
+}

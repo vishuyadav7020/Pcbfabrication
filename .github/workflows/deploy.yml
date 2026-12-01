@@ -1,0 +1,119 @@
+name: Deploy
+
+# Every push to main: run the tests, build the two Docker images, push them to the GitHub
+# container registry (ghcr.io), then deploy on the server through a self-hosted runner.
+# Set up once: see docs/DEPLOYMENT.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/laminixpcb
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Build and push images
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image prefix (lower case)
+        id: prefix
+        run: echo "value=$(echo "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.prefix.outputs.value }}-backend:latest
+            ${{ steps.prefix.outputs.value }}-backend:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          build-args: |
+            VITE_SITE_URL=${{ vars.SITE_URL || 'http://localhost:8080' }}
+          tags: |
+            ${{ steps.prefix.outputs.value }}-web:latest
+            ${{ steps.prefix.outputs.value }}-web:${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy:
+    name: Deploy to server
+    needs: images
+    # The runner installed on the laptop server (label set during runner setup).
+    runs-on: [self-hosted, laminixpcb]
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '~/laminixpcb' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            docker-compose.yml
+            scripts
+          sparse-checkout-cone-mode: false
+      - name: Update compose file and scripts on the server
+        run: |
+          dir="${DEPLOY_DIR/#\~/$HOME}"
+          test -f "$dir/.env" || { echo "::error::$dir/.env is missing. Create it from .env.production.example first (docs/DEPLOYMENT.md)."; exit 1; }
+          cp docker-compose.yml "$dir/docker-compose.yml"
+          mkdir -p "$dir/scripts" && cp scripts/*.sh "$dir/scripts/"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull and restart
+        run: |
+          dir="${DEPLOY_DIR/#\~/$HOME}"
+          cd "$dir"
+          export IMAGE_PREFIX="$(echo "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')" IMAGE_TAG="${GITHUB_SHA}"
+          docker compose pull backend web
+          if grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env; then profile="--profile tunnel"; else profile=""; fi
+          docker compose $profile up -d --remove-orphans --no-build
+      - name: Wait until healthy
+        run: |
+          dir="${DEPLOY_DIR/#\~/$HOME}"
+          cd "$dir"
+          port="$(grep -E '^HTTP_PORT=' .env | cut -d= -f2)"; port="${port:-8080}"
+          for i in $(seq 1 40); do
+            if curl -fsS "http://127.0.0.1:${port}/api/health/" | grep -q '"ok"'; then echo "Site is healthy on port ${port}"; exit 0; fi
+            sleep 5
+          done
+          docker compose ps; docker compose logs --tail 80 backend web
+          echo "::error::The site did not become healthy"; exit 1
+      - name: Clean up old images
+        if: always()
+        run: docker image prune -f --filter "until=168h"

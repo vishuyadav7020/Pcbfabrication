@@ -1,0 +1,15 @@
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.venv
+**/venv
+**/*.egg-info
+frontend/build
+frontend/.react-router
+backend/staticfiles
+.git
+.env
+.env.*
+!.env.example
