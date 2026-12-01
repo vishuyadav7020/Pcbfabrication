@@ -6,7 +6,7 @@ Downloads use short-lived presigned GET URLs.
 
 Two endpoints:
   S3_ENDPOINT_URL  how Django reaches storage (e.g. http://s3:8333 in Docker)
-  S3_PUBLIC_URL    how browsers reach it (e.g. https://drpcb.in, with nginx
+  S3_PUBLIC_URL    how browsers reach it (e.g. https://tamricpcbs.in, with nginx
                    proxying /<bucket>/ to storage, so there's no CORS)
 """
 

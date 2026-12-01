@@ -18,7 +18,7 @@ def test_site_settings_unconfigured_is_friendly(api):
 
 def test_site_settings(api, seeded):
     data = api.get("/api/site/").json()
-    assert data["brand_name"] == "DRPcb"
+    assert data["brand_name"] == "Tamric PCBs"
     assert data["is_placeholder"] is True
     assert data["whatsapp_url"] == "https://wa.me/918447685442"
 

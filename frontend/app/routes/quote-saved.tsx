@@ -9,7 +9,7 @@ import { longDate } from "~/lib/quote/format";
 import type { BoardSvgs } from "~/lib/quote/preview";
 import type { SavedQuote } from "~/lib/quote/types";
 
-export const meta = () => [{ title: "Saved quote · DRPcb" }, { name: "robots", content: "noindex" }];
+export const meta = () => [{ title: "Saved quote · Tamric PCBs" }, { name: "robots", content: "noindex" }];
 
 const FINISH: Record<string, string> = { HASL_LF: "HASL lead-free", ENIG: "ENIG" };
 

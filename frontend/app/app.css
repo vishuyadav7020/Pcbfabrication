@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ---- Design tokens ------------------------------------------------------
-   Brand palette from the DRPcb landing page. Semantic tokens switch for dark
+   Brand palette from the Tamric PCBs landing page. Semantic tokens switch for dark
    mode; components only use the semantic ones (bg-bg, text-fg, ...).
    Copper (#b5652a) is ~4:1 on paper, so it's used for decoration and large
    text only; body-size accent text uses --accent-text (AA compliant). */

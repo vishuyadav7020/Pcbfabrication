@@ -1,7 +1,7 @@
-# DRPcb
+# Tamric PCBs
 
-Website for **DRPcb**, a PCB ordering and engineering service in Gurugram. Customers upload Gerbers, get a quote,
-pay, and receive boards that DRPcb has DFM-checked, had fabricated by partner fabs, inspected and shipped with a
+Website for **Tamric PCBs**, a PCB ordering and engineering service in Gurugram. Customers upload Gerbers, get a quote,
+pay, and receive boards that Tamric PCBs has DFM-checked, had fabricated by partner fabs, inspected and shipped with a
 GST invoice.
 
 | Part | Stack |

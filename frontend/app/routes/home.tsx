@@ -10,7 +10,7 @@ import { useLive } from "~/lib/useLive";
 
 export const meta = () =>
   pageMeta(
-    "DRPcb",
+    "Tamric PCBs",
     "PCB fabrication from Gurugram: upload Gerbers, get an instant quote, and receive boards checked by an engineer (DFM), inspected and shipped with a GST invoice.",
   );
 

@@ -7,7 +7,7 @@ import { useSite } from "~/lib/context";
 import { pageMeta } from "~/lib/meta";
 
 export const meta = () =>
-  pageMeta("Contact", "Email, WhatsApp or message DRPcb in Gurugram about quotes, orders and DFM questions.", "/contact");
+  pageMeta("Contact", "Email, WhatsApp or message Tamric PCBs in Gurugram about quotes, orders and DFM questions.", "/contact");
 
 const TOPICS = [
   ["quote", "Quote or pricing"],
@@ -143,7 +143,7 @@ export default function Contact() {
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--brand)]" {...aria("consent")} />
               <span>
-                I agree that DRPcb may use these details to reply to my message, as described in the{" "}
+                I agree that Tamric PCBs may use these details to reply to my message, as described in the{" "}
                 <Link to="/legal/privacy" className="text-accent-text underline">privacy policy</Link>.
               </span>
             </label>

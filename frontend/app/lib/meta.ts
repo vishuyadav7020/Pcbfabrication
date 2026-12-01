@@ -4,7 +4,7 @@ const SITE_URL = import.meta.env.VITE_SITE_URL ?? `https://${SEED_SITE.domain}`;
 
 /** Standard title/description/Open Graph tags for a page. */
 export function pageMeta(title: string, description: string, path = "/") {
-  const full = title === "DRPcb" ? title : `${title} · DRPcb`;
+  const full = title === "Tamric PCBs" ? title : `${title} · Tamric PCBs`;
   return [
     { title: full },
     { name: "description", content: description },
