@@ -12,7 +12,7 @@ import { longDate } from "~/lib/quote/format";
 import { uploadGerbers } from "~/lib/quote/upload";
 
 export const meta = ({ params }: { params: { ref?: string } }) => [
-  { title: `Order ${params.ref ?? ""} · Tamric PCBs` },
+  { title: `Order ${params.ref ?? ""} · LaminixPCB` },
   { name: "robots", content: "noindex" },
 ];
 
@@ -186,7 +186,7 @@ export default function OrderPage() {
             <ul className="mt-3 space-y-3">
               {order.comments.map((c, i) => (
                 <li key={i} className={`rounded-lg p-3 text-sm ${c.by === "CUSTOMER" ? "ml-6 bg-surface-2" : "mr-6 border border-line"}`}>
-                  <p className="text-xs text-muted">{c.by === "CUSTOMER" ? "You" : "Tamric PCBs engineer"} · {dateTime(c.at)}</p>
+                  <p className="text-xs text-muted">{c.by === "CUSTOMER" ? "You" : "LaminixPCB engineer"} · {dateTime(c.at)}</p>
                   <p className="mt-1 whitespace-pre-line">{c.body}</p>
                   {c.attachment && (
                     <a href={c.attachment.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-accent-text underline">
@@ -211,7 +211,7 @@ export default function OrderPage() {
               {[...order.events].reverse().map((e, i) => (
                 <li key={i} className="text-sm">
                   <p className="font-medium">{e.to_label}</p>
-                  <p className="text-xs text-muted">{dateTime(e.at)} · {e.by === "CUSTOMER" ? "you" : e.by === "ADMIN" ? "Tamric PCBs" : "system"}</p>
+                  <p className="text-xs text-muted">{dateTime(e.at)} · {e.by === "CUSTOMER" ? "you" : e.by === "ADMIN" ? "LaminixPCB" : "system"}</p>
                   {e.note && <p className="mt-0.5 text-muted">{e.note}</p>}
                 </li>
               ))}

@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { useAuth } from "~/lib/auth";
 
-export const meta = () => [{ title: "Admin · Tamric PCBs" }, { name: "robots", content: "noindex, nofollow" }];
+export const meta = () => [{ title: "Admin · LaminixPCB" }, { name: "robots", content: "noindex, nofollow" }];
 
 const NAV = [
   { to: "/admin", label: "Dashboard", end: true },
@@ -38,7 +38,7 @@ export default function AdminLayout() {
     return (
       <div className="container-page py-20 text-center">
         <h1 className="text-3xl">Staff only</h1>
-        <p className="mt-2 text-muted">This area is for Tamric PCBs staff. You're signed in as {user.email}.</p>
+        <p className="mt-2 text-muted">This area is for LaminixPCB staff. You're signed in as {user.email}.</p>
         <Link to="/account" className="btn btn-primary mt-6">Go to your dashboard</Link>
       </div>
     );

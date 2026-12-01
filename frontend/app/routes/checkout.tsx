@@ -10,7 +10,7 @@ import { EMPTY_ADDRESS, newIdempotencyKey, type Address, type OrderDetail } from
 import { longDate, rupees } from "~/lib/quote/format";
 import type { PriceResult, SavedQuote } from "~/lib/quote/types";
 
-export const meta = () => [{ title: "Checkout · Tamric PCBs" }, { name: "robots", content: "noindex" }];
+export const meta = () => [{ title: "Checkout · LaminixPCB" }, { name: "robots", content: "noindex" }];
 
 interface Options {
   quote: SavedQuote & { id: string };

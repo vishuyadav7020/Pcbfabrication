@@ -83,7 +83,7 @@ def test_place_order(customer):
     assert r.status_code == 201, r.json()
     o = r.json()
     year = timezone.localdate().year % 100
-    assert o["reference"] == f"TP{year:02d}-00001"
+    assert o["reference"] == f"LX{year:02d}-00001"
     assert o["status"] == "PENDING_DFM" and o["payment_status"] == "PENDING"
     assert o["payment_method"] == "bank_transfer" and o["bank_transfer"]["ifsc"]
     assert o["shipping_address"]["state"] == "Karnataka" and o["billing_address"] == o["shipping_address"]

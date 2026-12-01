@@ -16,12 +16,12 @@ const addr = (s: Site) => `${s.address_line1}, ${s.address_line2}, ${s.city}, ${
 export const LEGAL_DOCS = {
   privacy: {
     title: "Privacy policy",
-    summary: "How Tamric PCBs collects, uses, stores and deletes personal data under India's Digital Personal Data Protection Act, 2023.",
+    summary: "How LaminixPCB collects, uses, stores and deletes personal data under India's Digital Personal Data Protection Act, 2023.",
     updated: UPDATED,
     body: (s) => (
       <>
         <p>
-          This policy explains how {s.legal_name} ("Tamric PCBs", "we", "us"), {addr(s)}, processes your personal data when you use
+          This policy explains how {s.legal_name} ("LaminixPCB", "we", "us"), {addr(s)}, processes your personal data when you use
           our website and services. We act as a <em>Data Fiduciary</em> under the Digital Personal Data Protection Act, 2023
           ("DPDP Act") and the rules made under it.
         </p>
@@ -104,18 +104,18 @@ export const LEGAL_DOCS = {
 
   terms: {
     title: "Terms of service",
-    summary: "The terms that apply when you request quotes and order PCBs from Tamric PCBs.",
+    summary: "The terms that apply when you request quotes and order PCBs from LaminixPCB.",
     updated: UPDATED,
     body: (s) => (
       <>
         <p>
-          These terms form an agreement between you and {s.legal_name} ("Tamric PCBs"). By creating an account, requesting a quote or
+          These terms form an agreement between you and {s.legal_name} ("LaminixPCB"). By creating an account, requesting a quote or
           placing an order you accept them.
         </p>
 
         <h2>1. What we do</h2>
         <p>
-          Tamric PCBs is a PCB ordering and engineering service. We review your design files, arrange fabrication through partner
+          LaminixPCB is a PCB ordering and engineering service. We review your design files, arrange fabrication through partner
           factories in India (Express) or overseas (Economy), inspect the boards, and deliver them to you. We do not operate our
           own factory.
         </p>
@@ -198,7 +198,7 @@ export const LEGAL_DOCS = {
 
   shipping: {
     title: "Shipping policy",
-    summary: "Where Tamric PCBs ships, how dispatch dates are calculated, and what to do if a parcel is late or damaged.",
+    summary: "Where LaminixPCB ships, how dispatch dates are calculated, and what to do if a parcel is late or damaged.",
     updated: UPDATED,
     body: (s) => (
       <>

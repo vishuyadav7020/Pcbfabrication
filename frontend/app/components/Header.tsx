@@ -17,7 +17,7 @@ export function Logo() {
     <span className="flex items-center gap-2 font-display text-xl font-bold tracking-tight">
       <img src="/favicon.svg" alt="" width="28" height="28" />
       <span>
-        Tamric <span className="text-accent-text">PCBs</span>
+        Laminix<span className="text-accent-text">PCB</span>
       </span>
     </span>
   );
@@ -41,7 +41,7 @@ export function Header() {
         Skip to content
       </a>
       <div className="container-page flex h-16 items-center justify-between gap-3">
-        <Link to="/" aria-label="Tamric PCBs home">
+        <Link to="/" aria-label="LaminixPCB home">
           <Logo />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">

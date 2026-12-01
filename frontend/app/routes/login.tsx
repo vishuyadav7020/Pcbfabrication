@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError } from "~/lib/api";
 import { safeNext, useAuth, type User } from "~/lib/auth";
 
-export const meta = () => [{ title: "Sign in · Tamric PCBs" }, { name: "robots", content: "noindex" }];
+export const meta = () => [{ title: "Sign in · LaminixPCB" }, { name: "robots", content: "noindex" }];
 
 type Step = "email" | "code";
 

@@ -64,7 +64,7 @@ def payment_methods_for(user) -> list[dict]:
 
 def make_reference(today: date | None = None) -> str:
     year = (today or timezone.localdate()).year
-    return f"TP{year % 100:02d}-{next_value(f'order-{year}'):05d}"
+    return f"LX{year % 100:02d}-{next_value(f'order-{year}'):05d}"
 
 
 def place_order(*, user, quote: Quote, shipping: dict, billing: dict, gstin: str, payment_method: str,

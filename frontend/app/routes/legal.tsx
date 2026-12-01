@@ -24,7 +24,7 @@ export function clientLoader({ params }: Route.ClientLoaderArgs) {
 
 export const meta = ({ params }: Route.MetaArgs) => {
   const doc = LEGAL_DOCS[params.doc as LegalKey];
-  return doc ? pageMeta(doc.title, doc.summary, `/legal/${params.doc}`) : [{ title: "Not found · Tamric PCBs" }];
+  return doc ? pageMeta(doc.title, doc.summary, `/legal/${params.doc}`) : [{ title: "Not found · LaminixPCB" }];
 };
 
 export default function Legal({ params }: Route.ComponentProps) {

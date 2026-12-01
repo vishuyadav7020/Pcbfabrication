@@ -5,7 +5,7 @@ import { api, ApiError } from "~/lib/api";
 type Site = Record<string, string | boolean>;
 
 const GROUPS: { title: string; fields: [string, string, string?][] }[] = [
-  { title: "Company", fields: [["legal_name", "Registered company name"], ["brand_name", "Brand name"], ["gstin", "GSTIN", "Shown on invoices and in the footer"], ["domain", "Website domain", "e.g. tamricpcbs.in"]] },
+  { title: "Company", fields: [["legal_name", "Registered company name"], ["brand_name", "Brand name"], ["gstin", "GSTIN", "Shown on invoices and in the footer"], ["domain", "Website domain", "e.g. laminixpcb.in"]] },
   { title: "Registered address", fields: [["address_line1", "Address line 1"], ["address_line2", "Address line 2"], ["city", "City"], ["state", "State"], ["state_code", "GST state code", "06 for Haryana"], ["pincode", "Pincode"]] },
   { title: "Contact", fields: [["email", "Email"], ["whatsapp", "WhatsApp number", "Digits with country code, e.g. 918447685442"], ["phone_display", "Phone as displayed"]] },
   { title: "Bank details (shown for bank-transfer orders)", fields: [["bank_account_name", "Account name"], ["bank_name", "Bank"], ["bank_account_number", "Account number"], ["bank_ifsc", "IFSC"], ["upi_id", "UPI ID"]] },

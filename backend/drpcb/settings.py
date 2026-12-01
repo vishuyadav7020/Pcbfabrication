@@ -1,4 +1,4 @@
-"""Django settings for the Tamric PCBs backend.
+"""Django settings for the LaminixPCB backend.
 
 Everything environment-specific comes from environment variables (see
 ../.env.example). Defaults are safe for local development only.
@@ -133,7 +133,7 @@ if EMAIL_HOST:
 else:
     MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
 del EMAIL_HOST
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Tamric PCBs <no-reply@tamricpcbs.example>")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="LaminixPCB <no-reply@laminixpcb.example>")
 ADMIN_NOTIFY_EMAIL = env("ADMIN_NOTIFY_EMAIL", default="vishu21csu370@gmail.com")
 
 # --- Uploads & quotes -------------------------------------------------------

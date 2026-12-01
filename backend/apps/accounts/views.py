@@ -45,9 +45,9 @@ class OtpEmailThrottle(ScopeThrottle):
 
 def _send_code(email: str, code: str) -> None:
     send_mail(
-        subject=f"{code} is your Tamric PCBs sign-in code",
+        subject=f"{code} is your LaminixPCB sign-in code",
         message=(
-            f"Your Tamric PCBs sign-in code is {code}\n\n"
+            f"Your LaminixPCB sign-in code is {code}\n\n"
             f"It expires in {int(LoginCode.TTL.total_seconds() // 60)} minutes. "
             "If you didn't ask for it, you can ignore this email."
         ),

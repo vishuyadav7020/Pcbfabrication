@@ -4,7 +4,7 @@ from django.db import models
 
 
 class PartnerFab(models.Model):
-    """A factory Tamric PCBs places orders with."""
+    """A factory LaminixPCB places orders with."""
 
     name = models.CharField(max_length=120, unique=True)
     contact_name = models.CharField(max_length=120, blank=True)

@@ -362,7 +362,7 @@ def orders_csv(request):
     except ValueError:
         raise ValidationError({"from": ["Use dates like 2026-12-31."]}) from None
     resp = HttpResponse(content_type="text/csv; charset=utf-8")
-    resp["Content-Disposition"] = f'attachment; filename="tamric-orders-{timezone.localdate()}.csv"'
+    resp["Content-Disposition"] = f'attachment; filename="laminixpcb-orders-{timezone.localdate()}.csv"'
     resp.write("﻿")  # Excel-friendly UTF-8 BOM
     w = csv.writer(resp)
     w.writerow(CSV_COLUMNS)

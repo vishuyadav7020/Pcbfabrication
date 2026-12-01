@@ -254,10 +254,10 @@ def test_capabilities_faq_holidays_crud(staff, api):
 
 
 def test_site_settings_edit(staff, api):
-    r = staff.patch("/api/admin/site/", {"legal_name": "Tamric PCBs Private Limited", "gstin": "06ABCDE1234F1Z4",
+    r = staff.patch("/api/admin/site/", {"legal_name": "LaminixPCB Private Limited", "gstin": "06ABCDE1234F1Z4",
                                          "is_placeholder": False}, format="json")
     assert r.status_code == 200
-    assert api.get("/api/site/").json()["legal_name"] == "Tamric PCBs Private Limited"
+    assert api.get("/api/site/").json()["legal_name"] == "LaminixPCB Private Limited"
     bad = staff.patch("/api/admin/site/", {"gstin": "06ABCDE1234F1Z5"}, format="json")
     assert bad.status_code == 400
 

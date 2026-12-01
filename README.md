@@ -1,7 +1,7 @@
-# Tamric PCBs
+# LaminixPCB
 
-Website for **Tamric PCBs**, a PCB ordering and engineering service in Gurugram. Customers upload Gerbers, get a quote,
-pay, and receive boards that Tamric PCBs has DFM-checked, had fabricated by partner fabs, inspected and shipped with a
+Website for **LaminixPCB**, a PCB ordering and engineering service in Gurugram. Customers upload Gerbers, get a quote,
+pay, and receive boards that LaminixPCB has DFM-checked, had fabricated by partner fabs, inspected and shipped with a
 GST invoice.
 
 | Part | Stack |

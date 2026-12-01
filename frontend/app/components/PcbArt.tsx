@@ -21,7 +21,7 @@ export function HeroBoard({ className }: Props) {
       ))}
       {/* chip */}
       <rect x="190" y="130" width="100" height="100" rx="6" fill="#15211a" stroke="#0b130e" strokeWidth="2" />
-      <text x="240" y="186" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="13" fill="#9fb0a4">TPC-01</text>
+      <text x="240" y="186" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="13" fill="#9fb0a4">LXP-01</text>
       {Array.from({ length: 6 }).map((_, i) => {
         const o = 142 + i * 15;
         return (

@@ -7,7 +7,7 @@ class SiteSettings(models.Model):
     """Single document holding business details. Use SiteSettings.load()."""
 
     legal_name = models.CharField(max_length=200)
-    brand_name = models.CharField(max_length=60, default="Tamric PCBs")
+    brand_name = models.CharField(max_length=60, default="LaminixPCB")
     gstin = models.CharField(max_length=15, blank=True)
     address_line1 = models.CharField(max_length=200, blank=True)
     address_line2 = models.CharField(max_length=200, blank=True)

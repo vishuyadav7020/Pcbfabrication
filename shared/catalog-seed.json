@@ -1,8 +1,8 @@
 {
   "_comment": "Single source of placeholder catalog content. Used by `manage.py seed_demo` and as the frontend's build-time fallback. Business details are PLACEHOLDERS.",
   "site": {
-    "legal_name": "Tamric PCBs Private Limited (placeholder)",
-    "brand_name": "Tamric PCBs",
+    "legal_name": "LaminixPCB Private Limited (placeholder)",
+    "brand_name": "LaminixPCB",
     "gstin": "06ABCDE1234F1Z4",
     "address_line1": "Unit 000, Placeholder Business Park",
     "address_line2": "Sector 00, Udyog Vihar",
@@ -13,12 +13,12 @@
     "email": "vishu21csu370@gmail.com",
     "whatsapp": "918447685442",
     "phone_display": "+91 84476 85442",
-    "domain": "tamricpcbs.example",
-    "bank_account_name": "Tamric PCBs Private Limited (placeholder)",
+    "domain": "laminixpcb.example",
+    "bank_account_name": "LaminixPCB Private Limited (placeholder)",
     "bank_name": "Placeholder Bank",
     "bank_account_number": "000000000000",
     "bank_ifsc": "PLCH0000000",
-    "upi_id": "tamricpcbs@placeholder",
+    "upi_id": "laminixpcb@placeholder",
     "is_placeholder": true
   },
   "capabilities": [
@@ -116,7 +116,7 @@
       "category": "Quality",
       "parameter": "Incoming inspection",
       "value": "Visual + dimensional sampling",
-      "notes": "By Tamric PCBs in Gurugram"
+      "notes": "By LaminixPCB in Gurugram"
     },
     {
       "category": "Files",

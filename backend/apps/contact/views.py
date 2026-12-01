@@ -25,7 +25,7 @@ def contact(request):
     msg = ser.save(ip_address=_client_ip(request))
     try:
         send_mail(
-            subject=f"[Tamric PCBs] New contact message: {msg.get_topic_display()}",
+            subject=f"[LaminixPCB] New contact message: {msg.get_topic_display()}",
             message=(
                 f"From: {msg.name} <{msg.email}>\nPhone: {msg.phone or '-'}\n"
                 f"Company: {msg.company or '-'}\nTopic: {msg.get_topic_display()}\n\n{msg.message}"

@@ -8,7 +8,7 @@ import { useAuth, type User } from "~/lib/auth";
 import { EMPTY_ADDRESS, shortDate, type Address, type MyQuote, type OrderSummary } from "~/lib/orders";
 import { rupees } from "~/lib/quote/format";
 
-export const meta = () => [{ title: "Dashboard · Tamric PCBs" }, { name: "robots", content: "noindex" }];
+export const meta = () => [{ title: "Dashboard · LaminixPCB" }, { name: "robots", content: "noindex" }];
 
 const TABS = [
   { key: "orders", label: "Orders" },
