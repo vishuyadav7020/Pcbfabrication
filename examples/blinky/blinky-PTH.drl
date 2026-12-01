@@ -1,0 +1,21 @@
+M48
+; DRILL file pcbfab example
+; FORMAT={-:-/ absolute / metric / decimal}
+; #@! TF.FileFunction,Plated,1,2,PTH
+; TYPE=PLATED
+METRIC
+T1C0.800
+T2C0.400
+%
+G90
+G05
+T1
+X10.000Y10.000
+X10.000Y20.000
+X25.000Y15.000
+X40.000Y10.000
+X40.000Y20.000
+T2
+X20.000Y5.000
+X45.000Y25.000
+M30

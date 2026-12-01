@@ -1,0 +1,20 @@
+# Budget prototype service — typical of low-cost 2-layer quick-turn fabs.
+name = "prototype"
+description = "Low-cost quick-turn, 1-2 layers, 6/6 mil"
+max_layers = 2
+min_trace_mm = 0.152
+min_space_mm = 0.152
+min_drill_mm = 0.3
+max_drill_mm = 6.3
+min_annular_ring_mm = 0.15
+min_board_mm = 6.0
+max_board_w_mm = 400.0
+max_board_h_mm = 500.0
+board_thicknesses_mm = [0.8, 1.0, 1.2, 1.6, 2.0]
+requires_outline = true
+requires_mask = true
+setup_cost = 5.0
+cost_per_cm2_per_layer = 0.008
+cost_per_hole = 0.0
+min_order_qty = 5
+lead_time_days = 5

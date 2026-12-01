@@ -1,0 +1,20 @@
+# Mainstream production capability, up to 8 layers, 5/5 mil.
+name = "standard"
+description = "Production, up to 8 layers, 5/5 mil, 0.25 mm drill"
+max_layers = 8
+min_trace_mm = 0.127
+min_space_mm = 0.127
+min_drill_mm = 0.25
+max_drill_mm = 6.5
+min_annular_ring_mm = 0.13
+min_board_mm = 5.0
+max_board_w_mm = 500.0
+max_board_h_mm = 600.0
+board_thicknesses_mm = [0.4, 0.6, 0.8, 1.0, 1.2, 1.6, 2.0, 2.4]
+requires_outline = true
+requires_mask = true
+setup_cost = 40.0
+cost_per_cm2_per_layer = 0.02
+cost_per_hole = 0.002
+min_order_qty = 1
+lead_time_days = 8
