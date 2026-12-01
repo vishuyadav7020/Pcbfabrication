@@ -9,4 +9,5 @@ urlpatterns = [
     path("api/csrf/", csrf),
     path("api/", include("apps.catalog.urls")),
     path("api/", include("apps.contact.urls")),
+    path("api/", include("apps.quotes.urls")),
 ]

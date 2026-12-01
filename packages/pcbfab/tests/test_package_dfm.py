@@ -16,7 +16,7 @@ def codes(findings):
 def test_load_package_summary(blinky):
     pkg = load_package(blinky)
     assert pkg.copper_layer_count == 2
-    assert pkg.board_size_mm() == pytest.approx((50.1, 30.1))  # outline + 0.1 mm stroke
+    assert pkg.board_size_mm() == pytest.approx((50.0, 30.0))  # outline centre-line, not stroke
     assert pkg.min_trace_mm() == pytest.approx(0.25)
     assert pkg.min_drill_mm() == pytest.approx(0.4)
     assert pkg.hole_count() == 7

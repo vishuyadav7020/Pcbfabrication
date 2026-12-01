@@ -50,14 +50,17 @@ class FabPackage:
 
     def board_bbox(self) -> BBox:
         """Board extent: the outline if present, else the union of everything."""
-        outlines = [f.gerber for f in self.by_layer(Layer.OUTLINE) if f.gerber]
+        outlines = [f.gerber for f in self.by_layer(Layer.OUTLINE) if f.gerber and not f.gerber.path_bbox.empty]
         bb = BBox()
-        sources = outlines or self.gerbers
-        for g in sources:
+        if outlines:
+            # Outline centre-lines are the cut path: don't add the stroke width.
+            for g in outlines:
+                bb.merge(g.path_bbox)
+            return bb
+        for g in self.gerbers:
             bb.merge(g.bbox)
-        if not outlines:
-            for d in self.drills:
-                bb.merge(d.bbox)
+        for d in self.drills:
+            bb.merge(d.bbox)
         return bb
 
     def board_size_mm(self) -> tuple[float, float]:
@@ -83,12 +86,17 @@ class FabPackage:
     def hole_count(self) -> int:
         return sum(len(d.hits) for d in self.drills)
 
+    @property
+    def has_outline(self) -> bool:
+        return any(f.gerber and not f.gerber.path_bbox.empty for f in self.by_layer(Layer.OUTLINE))
+
     def summary(self) -> dict:
         w, h = self.board_size_mm()
         return {
             "source": self.source,
             "board_mm": {"width": w, "height": h},
             "copper_layers": self.copper_layer_count,
+            "size_from_outline": self.has_outline,
             "layers": {f.name: f.layer.value for f in self.files},
             "min_trace_mm": self.min_trace_mm(),
             "min_drill_mm": self.min_drill_mm(),

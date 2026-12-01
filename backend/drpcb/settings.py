@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.catalog",
     "apps.contact",
+    "apps.quotes",
 ]
 
 MIDDLEWARE = [
@@ -131,6 +132,20 @@ else:
 del EMAIL_HOST
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="DRPcb <no-reply@drpcb.example>")
 ADMIN_NOTIFY_EMAIL = env("ADMIN_NOTIFY_EMAIL", default="vishu21csu370@gmail.com")
+
+# --- Uploads & quotes -------------------------------------------------------
+UPLOAD_MAX_BYTES = env.int("UPLOAD_MAX_MB", default=25) * 1024 * 1024
+QUOTE_VALID_DAYS = env.int("QUOTE_VALID_DAYS", default=7)
+DOWNLOAD_URL_SECONDS = env.int("DOWNLOAD_URL_SECONDS", default=300)
+UPLOAD_STORAGE = {
+    "BACKEND": env("UPLOAD_STORAGE_BACKEND", default="s3"),  # "s3" or "memory" (tests)
+    "ENDPOINT_URL": env("S3_ENDPOINT_URL", default="http://127.0.0.1:8333"),
+    "PUBLIC_URL": env("S3_PUBLIC_URL", default="http://localhost:5173"),
+    "BUCKET": env("S3_BUCKET", default="drpcb-uploads"),
+    "ACCESS_KEY": env("S3_ACCESS_KEY", default="drpcb-dev-access"),
+    "SECRET_KEY": env("S3_SECRET_KEY", default="drpcb-dev-secret-key"),
+    "REGION": env("S3_REGION", default="us-east-1"),
+}
 
 LANGUAGE_CODE = "en-in"
 TIME_ZONE = "Asia/Kolkata"

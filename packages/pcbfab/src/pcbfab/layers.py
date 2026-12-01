@@ -40,7 +40,17 @@ _EXT_MAP: list[tuple[str, Layer]] = [
     (r"\.gbo$", Layer.BOTTOM_SILK),
     (r"\.gtp$", Layer.TOP_PASTE),
     (r"\.gbp$", Layer.BOTTOM_PASTE),
-    (r"\.(gko|gm1|gml|gmh|oln)$", Layer.OUTLINE),
+    (r"\.(gko|gm1|gml|gmh|oln|mil)$", Layer.OUTLINE),
+    # Eagle CAM processor defaults
+    (r"\.cmp$", Layer.TOP_COPPER),
+    (r"\.sol$", Layer.BOTTOM_COPPER),
+    (r"\.ly\d+$", Layer.INNER_COPPER),
+    (r"\.stc$", Layer.TOP_MASK),
+    (r"\.sts$", Layer.BOTTOM_MASK),
+    (r"\.plc$", Layer.TOP_SILK),
+    (r"\.pls$", Layer.BOTTOM_SILK),
+    (r"\.crc$", Layer.TOP_PASTE),
+    (r"\.crs$", Layer.BOTTOM_PASTE),
     (r"\.(drl|xln|exc|txt|nc|drd)$", Layer.DRILL),
 ]
 
@@ -72,7 +82,7 @@ _X2_MAP: list[tuple[str, Layer]] = [
     (r"^Profile", Layer.OUTLINE),
 ]
 
-IGNORED_SUFFIXES = {".gbrjob", ".md", ".pdf", ".csv", ".pos", ".zip", ".json", ".rpt", ".html"}
+IGNORED_SUFFIXES = {".gbrjob", ".md", ".pdf", ".csv", ".pos", ".zip", ".json", ".rpt", ".html", ".dri", ".gpi"}
 
 
 def classify_x2(file_function: str | None) -> Layer | None:

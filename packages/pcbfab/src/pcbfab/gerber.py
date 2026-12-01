@@ -7,6 +7,7 @@ used to draw (≈ minimum trace width), flash count and region usage.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,7 +42,9 @@ class GerberFile:
     dec_digits: int = 6
     zero_omission: str = "L"
     apertures: dict[int, Aperture] = field(default_factory=dict)
-    bbox: BBox = field(default_factory=BBox)
+    bbox: BBox = field(default_factory=BBox)  # includes aperture extent
+    path_bbox: BBox = field(default_factory=BBox)  # geometry centre-lines only (for outlines)
+    arcs: int = 0
     draws: int = 0
     flashes: int = 0
     regions: int = 0
@@ -107,11 +110,33 @@ def _tokenize(text: str):
             i = end + 1
 
 
+def _arc_extremes(x0, y0, x1, y1, cx, cy, clockwise: bool, scale: float) -> list[tuple[float, float]]:
+    """Points where an arc reaches its extreme x/y (cardinal angles inside the sweep)."""
+    r = math.hypot(x0 - cx, y0 - cy)
+    if r == 0:
+        return []
+    a0 = math.atan2(y0 - cy, x0 - cx)
+    a1 = math.atan2(y1 - cy, x1 - cx)
+    if clockwise:
+        a0, a1 = a1, a0  # walk counter-clockwise from end to start instead
+    sweep = (a1 - a0) % (2 * math.pi)
+    if sweep == 0:  # start == end: full circle
+        sweep = 2 * math.pi
+    out = []
+    for k in range(4):
+        ang = k * math.pi / 2
+        if (ang - a0) % (2 * math.pi) <= sweep + 1e-12:
+            out.append(((cx + r * math.cos(ang)) * scale, (cy + r * math.sin(ang)) * scale))
+    return out
+
+
 def parse_gerber(text: str, path: str = "<memory>") -> GerberFile:
     g = GerberFile(path=path)
     x = y = 0.0
     current_ap: int | None = None
     in_region = False
+    interp = 1  # 1 linear, 2 clockwise arc, 3 counter-clockwise arc
+    multi_quadrant = True
     saw_end = False
 
     for tok in _tokenize(text):
@@ -146,8 +171,18 @@ def parse_gerber(text: str, path: str = "<memory>") -> GerberFile:
         if word.startswith("G37"):
             in_region = False
             continue
-        # strip leading G01/G02/G03/G75 mode words
-        word = re.sub(r"^G0?[123]|^G75|^G74", "", word)
+        # Legacy unit codes (pre-2012 files use these instead of %MOIN*% / %MOMM*%)
+        if word in ("G70", "G71"):
+            g.units = "in" if word == "G70" else "mm"
+            continue
+        # leading mode words: G01/G02/G03 interpolation, G74/G75 quadrant mode
+        while m := re.match(r"^G0?([123]|7[45])(?!\d)", word):
+            code = int(m.group(1))
+            if code in (1, 2, 3):
+                interp = code
+            else:
+                multi_quadrant = code == 75
+            word = word[m.end():]
         if word.startswith("G54"):
             word = word[3:]
 
@@ -171,11 +206,20 @@ def parse_gerber(text: str, path: str = "<memory>") -> GerberFile:
                 g.draws += 1
                 if current_ap is not None:
                     g.used_draw_apertures.add(current_ap)
-            g.bbox.add_point(x * g.scale_to_mm, y * g.scale_to_mm, pad)
-            g.bbox.add_point(sx, sy, pad)
+            pts = [(x * g.scale_to_mm, y * g.scale_to_mm), (sx, sy)]
+            if interp in (2, 3) and ("I" in coords or "J" in coords):
+                g.arcs += 1
+                if multi_quadrant:
+                    ci = _parse_number(coords.get("I", "0"), g.int_digits, g.dec_digits, g.zero_omission)
+                    cj = _parse_number(coords.get("J", "0"), g.int_digits, g.dec_digits, g.zero_omission)
+                    pts += _arc_extremes(x, y, nx, ny, x + ci, y + cj, clockwise=interp == 2, scale=g.scale_to_mm)
+            for px, py in pts:
+                g.bbox.add_point(px, py, pad)
+                g.path_bbox.add_point(px, py)
         elif dcode == 3:
             g.flashes += 1
             g.bbox.add_point(sx, sy, pad)
+            g.path_bbox.add_point(sx, sy)
         x, y = nx, ny
 
     if not saw_end:

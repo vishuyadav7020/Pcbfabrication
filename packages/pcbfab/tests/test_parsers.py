@@ -91,3 +91,90 @@ def test_excellon_npth_detection():
 )
 def test_classify_filename(name, layer):
     assert classify_filename(name) == layer
+
+
+def test_rounded_outline_arcs_extend_bbox():
+    # 20 x 10 mm board with a 2 mm-radius rounded top-right corner drawn as a CCW arc.
+    text = """%FSLAX46Y46*%
+%MOMM*%
+%ADD10C,0.1*%
+D10*
+X0Y0D02*
+G01X20000000Y0D01*
+X20000000Y8000000D01*
+G75*
+G03X18000000Y10000000I-2000000J0D01*
+G01X0Y10000000D01*
+X0Y0D01*
+M02*
+"""
+    g = parse_gerber(text)
+    assert g.arcs == 1
+    assert g.path_bbox.width == pytest.approx(20.0)
+    assert g.path_bbox.height == pytest.approx(10.0)
+
+
+def test_full_circle_outline():
+    # circular board, radius 15 mm, drawn as one full CW arc
+    text = """%FSLAX46Y46*%
+%MOMM*%
+%ADD10C,0.1*%
+D10*
+G75*
+X15000000Y0D02*
+G02X15000000Y0I-15000000J0D01*
+M02*
+"""
+    g = parse_gerber(text)
+    assert g.path_bbox.width == pytest.approx(30.0)
+    assert g.path_bbox.height == pytest.approx(30.0)
+
+
+@pytest.mark.parametrize(
+    "name,layer",
+    [
+        ("Gerber_TopLayer.GTL", Layer.TOP_COPPER),          # EasyEDA
+        ("Gerber_BoardOutlineLayer.GKO", Layer.OUTLINE),
+        ("Drill_PTH_Through.DRL", Layer.DRILL),
+        ("Drill_NPTH_Through.DRL", Layer.DRILL_NPTH),
+        ("Gerber_TopSolderMaskLayer.GTS", Layer.TOP_MASK),
+        ("Gerber_BottomSilkscreenLayer.GBO", Layer.BOTTOM_SILK),
+        ("board.GM1", Layer.OUTLINE),                       # Altium
+        ("board-RoundHoles.TXT", Layer.DRILL),
+    ],
+)
+def test_classify_easyeda_altium(name, layer):
+    assert classify_filename(name) == layer
+
+
+def test_legacy_g70_inch_units():
+    # Older Eagle/SparkFun exports: G70 instead of %MOIN*%
+    g = parse_gerber("G75*\nG70*\n%FSLAX24Y24*%\n%ADD10C,0.0080*%\nD10*\nX0Y0D02*\nX10000Y0D01*\nM02*\n")
+    assert g.units == "in"
+    assert g.min_draw_width_mm() == pytest.approx(0.2032)
+    assert g.path_bbox.width == pytest.approx(25.4)
+
+
+def test_excellon_legacy_m72_inch():
+    d = parse_excellon("%\nM48\nM72\nT01C0.0197\n%\nT01\nX7003Y2682\nM30\n")
+    assert d.units == "in"
+    assert d.hits[0].diameter == pytest.approx(0.5004, abs=1e-4)
+    assert d.hits[0].x == pytest.approx(0.7003 * 25.4)
+
+
+@pytest.mark.parametrize(
+    "name,layer",
+    [
+        ("arduino-uno.cmp", Layer.TOP_COPPER),
+        ("arduino-uno.sol", Layer.BOTTOM_COPPER),
+        ("arduino-uno.stc", Layer.TOP_MASK),
+        ("arduino-uno.sts", Layer.BOTTOM_MASK),
+        ("arduino-uno.plc", Layer.TOP_SILK),
+        ("arduino-uno.pls", Layer.BOTTOM_SILK),
+        ("arduino-uno.drd", Layer.DRILL),
+        ("arduino-uno.dri", Layer.UNKNOWN),
+        ("core.MIL", Layer.OUTLINE),
+    ],
+)
+def test_classify_eagle(name, layer):
+    assert classify_filename(name) == layer

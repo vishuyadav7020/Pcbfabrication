@@ -91,6 +91,9 @@ def parse_excellon(text: str, path: str = "<memory>") -> DrillFile:
             d.units = "in"
             lz = ",LZ" in upper
             continue
+        if upper in ("M71", "M72"):  # legacy unit commands: M71 metric, M72 inch
+            d.units = "mm" if upper == "M71" else "in"
+            continue
         if upper in ("M30", "M00"):
             break
 

@@ -8,11 +8,23 @@ enters real ones in the admin.
 """
 
 import json
+from datetime import date
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from apps.catalog.models import FAQ, Capability, SiteSettings
+from apps.catalog.models import FAQ, Capability, Holiday, SiteSettings
+from apps.quotes.models import RateCard
+from apps.quotes.ratecard import PLACEHOLDER_RATE_CARD
+
+# Fixed-date national holidays only; add festival dates (Holi, Diwali...) in the admin each year.
+SAMPLE_HOLIDAYS = [
+    (date(2026, 12, 25), "Christmas"),
+    (date(2027, 1, 26), "Republic Day"),
+    (date(2027, 8, 15), "Independence Day"),
+    (date(2027, 10, 2), "Gandhi Jayanti"),
+    (date(2027, 12, 25), "Christmas"),
+]
 
 SEED_FILE = settings.REPO_ROOT / "shared" / "catalog-seed.json"
 
@@ -22,7 +34,7 @@ def load_seed() -> dict:
 
 
 class Command(BaseCommand):
-    help = "Seed placeholder site settings, capabilities and FAQs"
+    help = "Seed placeholder site settings, capabilities, FAQs, holidays and rate card"
 
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true", help="delete existing catalog content first")
@@ -34,6 +46,8 @@ class Command(BaseCommand):
             SiteSettings.objects.all().delete()
             Capability.objects.all().delete()
             FAQ.objects.all().delete()
+            Holiday.objects.all().delete()
+            # Rate cards are kept: quotes reference them. Use the admin to publish new versions.
 
         if not SiteSettings.objects.exists():
             SiteSettings.objects.create(**site)
@@ -48,4 +62,10 @@ class Command(BaseCommand):
                 FAQ(**row, sort_order=i * 10) for i, row in enumerate(faqs)
             )
             self.stdout.write(f"faqs: {len(faqs)} created")
+        if not Holiday.objects.exists():
+            Holiday.objects.bulk_create(Holiday(date=d, name=n) for d, n in SAMPLE_HOLIDAYS)
+            self.stdout.write(f"holidays: {len(SAMPLE_HOLIDAYS)} created")
+        if not RateCard.objects.exists():
+            card = RateCard.publish(PLACEHOLDER_RATE_CARD, note="Initial placeholder rates")
+            self.stdout.write(f"rate card: v{card.version} created (PLACEHOLDER numbers)")
         self.stdout.write(self.style.SUCCESS("seed complete"))
