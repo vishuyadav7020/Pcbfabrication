@@ -6,7 +6,8 @@ on:
   workflow_call: # reused by deploy.yml
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # github.workflow differs when called from deploy.yml, so the two never cancel each other
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
