@@ -4,12 +4,12 @@ import { Link, useParams } from "react-router";
 import { AddressBlock } from "~/components/account/AddressForm";
 import { StatusBadge } from "~/components/account/StatusBadge";
 import { MoneyInput, Stars } from "~/components/admin/Crud";
-import { BoardPreview } from "~/components/quote/BoardPreview";
+import { DesignPreview } from "~/components/DesignPreview";
+import { SpecSummary } from "~/components/SpecSummary";
 import { PriceSummary } from "~/components/quote/PriceSummary";
 import { api, ApiError } from "~/lib/api";
 import { dateTime, shortDate, type OrderDetail } from "~/lib/orders";
 import { fileSize, rupees } from "~/lib/quote/format";
-import type { BoardSvgs } from "~/lib/quote/preview";
 
 type AdminOrder = Omit<OrderDetail, "comments" | "events"> & {
   comments: { id: string; body: string; by: string; author: string | null; is_internal: boolean; at: string; attachment: { name: string; url: string } | null }[];
@@ -25,8 +25,6 @@ type AdminOrder = Omit<OrderDetail, "comments" | "events"> & {
   next_statuses: { value: string; label: string; blocked_by: string[] }[];
 };
 type Option = { id: string; name: string; is_active: boolean; tracking_url_template?: string; lanes?: string[] };
-
-const FINISH: Record<string, string> = { HASL_LF: "HASL lead-free", ENIG: "ENIG" };
 
 function Card({ title, children, tone }: { title: string; children: ReactNode; tone?: string }) {
   return (
@@ -44,7 +42,7 @@ export default function AdminOrderPage() {
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [fabs, setFabs] = useState<Option[]>([]);
   const [couriers, setCouriers] = useState<Option[]>([]);
-  const [svgs, setSvgs] = useState<BoardSvgs | null>(null);
+  const [fileData, setFileData] = useState<{ data: ArrayBuffer; filename: string } | null>(null);
   const [previewState, setPreviewState] = useState<{ loading: boolean; error: string | null }>({ loading: false, error: null });
 
   const base = `/api/admin/orders/${ref}`;
@@ -70,8 +68,8 @@ export default function AdminOrderPage() {
     try {
       const { url } = await api<{ url: string }>(`${base}/files/${uploadId}/`);
       const res = await fetch(url);
-      const { renderBoardFromZip } = await import("~/lib/quote/preview");
-      setSvgs(await renderBoardFromZip(await res.arrayBuffer()));
+      const rev = o?.revisions.find((r) => r.upload_id === uploadId);
+      setFileData({ data: await res.arrayBuffer(), filename: rev?.filename ?? "file" });
       setPreviewState({ loading: false, error: null });
     } catch {
       setPreviewState({ loading: false, error: "Couldn't render a preview of these files." });
@@ -87,6 +85,7 @@ export default function AdminOrderPage() {
   if (!o) return <p role="status" className="text-muted">Loading order…</p>;
   const s = o.spec;
   const current = o.revisions[o.revisions.length - 1];
+  const isModel = o.service === "print3d";
 
   return (
     <div className="space-y-5">
@@ -127,13 +126,24 @@ export default function AdminOrderPage() {
             </ul>
             {current?.analysis && (
               <dl className="spec grid grid-cols-3 gap-x-4 gap-y-1 rounded-lg bg-surface-2 p-3 text-xs">
-                {(["copper_layers", "width_mm", "height_mm", "holes", "min_drill_mm", "min_trace_mm"] as const).map((k) => (
+                {(isModel
+                  ? (["x_mm", "y_mm", "z_mm", "volume_cm3", "surface_cm2", "watertight"] as const)
+                  : (["copper_layers", "width_mm", "height_mm", "holes", "min_drill_mm", "min_trace_mm"] as const)
+                ).map((k) => (
                   <div key={k}><dt className="text-muted">{k.replace(/_/g, " ")}</dt><dd>{String(current.analysis![k] ?? "—")}</dd></div>
                 ))}
               </dl>
             )}
-            {(svgs || previewState.loading || previewState.error) && (
-              <BoardPreview svgs={svgs} loading={previewState.loading} error={previewState.error} mask={s.mask_colour} silk={s.silk_colour} finish={s.finish} />
+            {(fileData || previewState.loading || previewState.error) && (
+              <DesignPreview
+                kind={isModel ? "model" : "gerber"}
+                data={fileData?.data ?? null}
+                filename={fileData?.filename ?? ""}
+                spec={s}
+                loading={previewState.loading}
+                error={previewState.error}
+                dims={isModel && current?.analysis ? { x: Number(current.analysis.x_mm), y: Number(current.analysis.y_mm), z: Number(current.analysis.z_mm) } : null}
+              />
             )}
           </Card>
 
@@ -160,15 +170,10 @@ export default function AdminOrderPage() {
           <ShippingCard o={o} couriers={couriers} onSave={(body) => call("shipping", "PATCH", body, "Shipping details saved.")} />
 
           <Card title="Order">
-            <dl className="spec space-y-1 text-sm">
-              {[["board", `${s.layers}L · ${s.width_mm} × ${s.height_mm} mm`], ["qty", s.quantity], ["build", `${s.thickness_mm} mm · ${s.copper_oz} oz · ${FINISH[s.finish] ?? s.finish}`],
-                ["colours", `${s.mask_colour} / ${s.silk_colour}`], ["e-test", s.electrical_test ? "yes" : "no"], ["lane", s.lane],
-                ["dispatch est.", o.dispatch_estimate ? shortDate(o.dispatch_estimate) : "—"]].map(([k, v]) => (
-                <div key={String(k)} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd>{String(v)}</dd></div>
-              ))}
-            </dl>
+            <SpecSummary rows={o.summary} />
+            <p className="spec text-sm">dispatch est. {o.dispatch_estimate ? shortDate(o.dispatch_estimate) : "—"}</p>
             {o.customer_notes && <p className="rounded bg-surface-2 p-2 text-sm">Customer note: “{o.customer_notes}”</p>}
-            <PriceSummary result={o.price} pending={false} error={null} />
+            <PriceSummary result={o.price} pending={false} error={null} unit={o.service === "print3d" ? "part" : "board"} />
           </Card>
 
           <Card title="Customer">
@@ -334,7 +339,7 @@ function FabCard({ o, fabs, onSave, onRate }: { o: AdminOrder; fabs: Option[]; o
           <label htmlFor="fab-sel" className="field-label">Partner fab</label>
           <select id="fab-sel" className="field" value={f.partner_fab_id ?? ""} onChange={(e) => setF({ ...f, partner_fab_id: e.target.value || null })}>
             <option value="">Not assigned</option>
-            {options.map((x) => <option key={x.id} value={x.id}>{x.name}{x.lanes && !x.lanes.includes(o.spec.lane) ? ` (doesn't serve ${o.spec.lane})` : ""}</option>)}
+            {options.map((x) => <option key={x.id} value={x.id}>{x.name}{x.lanes && !x.lanes.includes(String(o.spec.technology ?? o.spec.lane)) ? ` (doesn't serve ${String(o.spec.technology ?? o.spec.lane)})` : ""}</option>)}
           </select>
           {fabs.length === 0 && <p className="mt-1 text-xs text-muted">No partner fabs yet. <Link to="/admin/fabs" className="underline">Add one</Link>.</p>}
         </div>

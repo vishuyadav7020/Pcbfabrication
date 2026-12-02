@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { AddressBlock, AddressForm, validateAddress } from "~/components/account/AddressForm";
@@ -6,7 +6,8 @@ import { PageHeader } from "~/components/PageHeader";
 import { PriceSummary } from "~/components/quote/PriceSummary";
 import { api, ApiError } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
-import { EMPTY_ADDRESS, newIdempotencyKey, type Address, type OrderDetail } from "~/lib/orders";
+import { SpecSummary } from "~/components/SpecSummary";
+import { EMPTY_ADDRESS, dispatchKey, newIdempotencyKey, type Address, type OrderDetail } from "~/lib/orders";
 import { longDate, rupees } from "~/lib/quote/format";
 import type { PriceResult, SavedQuote } from "~/lib/quote/types";
 
@@ -19,8 +20,6 @@ interface Options {
   payment_methods: { value: string; label: string; available: boolean; note: string }[];
   profile: { name: string; phone: string; company: string; gstin: string };
 }
-
-const FINISH: Record<string, string> = { HASL_LF: "HASL lead-free", ENIG: "ENIG" };
 
 export default function Checkout() {
   const { quoteId } = useParams();
@@ -98,17 +97,7 @@ export default function Checkout() {
   }, [opts, shipping.pincode, quoteId, key]);
 
   const q = opts?.quote;
-  const specRows = useMemo(() => {
-    if (!q) return [];
-    const s = q.spec;
-    return [
-      ["Board", `${s.layers}L · ${s.width_mm} × ${s.height_mm} mm · ${s.thickness_mm} mm · ${s.copper_oz} oz`],
-      ["Quantity", String(s.quantity)],
-      ["Finish & colours", `${FINISH[s.finish] ?? s.finish} · ${s.mask_colour} mask · ${s.silk_colour} silk`],
-      ["Electrical test", s.electrical_test ? "Yes" : "No"],
-      ["Lane", s.lane === "express" ? "Express (India)" : "Economy (overseas)"],
-    ];
-  }, [q]);
+
 
   function pickAddress(id: string) {
     setAddrChoice(id);
@@ -281,23 +270,16 @@ export default function Checkout() {
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <div className="card space-y-4 p-5 sm:p-6">
             <h2 className="text-xl">Order summary</h2>
-            <dl className="space-y-1.5 text-sm">
-              {specRows.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4">
-                  <dt className="text-muted">{k}</dt>
-                  <dd className="spec text-right">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <SpecSummary rows={q.summary} />
             {q.upload && <p className="spec truncate text-xs text-muted">files: {q.upload.filename}</p>}
-            {price?.dispatch?.[q.spec.lane] && <p className="spec text-sm">dispatch by {longDate(price.dispatch[q.spec.lane]!)}</p>}
+            {price?.dispatch?.[dispatchKey(q.spec)] && <p className="spec text-sm">dispatch by {longDate(price.dispatch[dispatchKey(q.spec)]!)}</p>}
             {expired ? (
               <div className="rounded-lg border border-copper/50 bg-copper/10 p-3 text-sm">
                 <p className="font-semibold">This quote has expired.</p>
                 <button type="button" className="btn btn-primary mt-2 w-full" onClick={repriceExpired}>Re-price with today's rates</button>
               </div>
             ) : (
-              <PriceSummary result={price} pending={pricePending} error={priceError} />
+              <PriceSummary result={price} pending={pricePending} error={priceError} unit={q.service === "print3d" ? "part" : "board"} />
             )}
             {!price && !priceError && !expired && <p className="text-sm text-muted">Enter the delivery pincode to see the final total.</p>}
             {placeError && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{placeError}</p>}

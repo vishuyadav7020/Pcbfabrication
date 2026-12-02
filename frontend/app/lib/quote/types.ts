@@ -33,6 +33,7 @@ export interface Analysis {
 
 export interface UploadInfo {
   id: string;
+  kind?: "gerber" | "model";
   status: "PENDING" | "READY" | "FAILED";
   filename: string;
   size: number | null;
@@ -78,7 +79,7 @@ export interface PriceResult {
   per_board: number;
   area_cm2_per_board: number;
   weight_g: number;
-  dispatch: Partial<Record<Lane, string>>;
+  dispatch: Partial<Record<string, string>>; // PCB lane or 3D technology -> ISO date
   rate_card_placeholder: boolean;
   rate_card_version?: number;
 }
@@ -87,8 +88,11 @@ export interface SavedQuote {
   id?: string;
   key?: string;
   reference: string;
+  service: "pcb" | "print3d";
+  title: string;
+  summary: string[][];
   status: string;
-  spec: Spec;
+  spec: Spec & Record<string, unknown>;
   result: PriceResult;
   rate_card_version: number;
   created_at: string;

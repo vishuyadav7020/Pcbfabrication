@@ -11,12 +11,13 @@ export function Footer({ site }: { site: Site }) {
       <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <Logo />
-          <p className="text-sm text-muted">PCB ordering and engineering service. Gerbers checked by an engineer, built right the first time.</p>
+          <p className="text-sm text-muted">PCB fabrication and 3D printing. Designs checked by an engineer, built right the first time.</p>
         </div>
         <nav aria-label="Services" className="space-y-2 text-sm">
           <h2 className="font-display text-base">Services</h2>
           <ul className="space-y-1.5">
-            <li><Link className="hover:text-accent-text" to="/quote">Instant quote</Link></li>
+            <li><Link className="hover:text-accent-text" to="/quote">PCB instant quote</Link></li>
+            <li><Link className="hover:text-accent-text" to="/3d-printing">3D printing (FDM &amp; resin)</Link></li>
             <li><Link className="hover:text-accent-text" to="/capabilities">Capabilities</Link></li>
             <li><Link className="hover:text-accent-text" to="/how-it-works">How it works</Link></li>
             <li><Link className="hover:text-accent-text" to="/faq">FAQ</Link></li>

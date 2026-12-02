@@ -21,6 +21,7 @@ from apps.orders.views import order_detail, order_summary
 from apps.orders.workflow import ALLOWED, TransitionError, requirements, transition
 from apps.quotes.models import Upload
 from apps.quotes.storage import get_storage
+from apps.quotes.services_catalog import service_of, title
 from apps.quotes.views import upload_json
 
 from .models import Courier, FabRating, PartnerFab
@@ -332,7 +333,7 @@ def order_file(request, ref, upload_id):
 
 CSV_COLUMNS = [
     "reference", "created_at", "status", "payment_status", "customer_email", "customer_name", "gstin",
-    "billing_state", "layers", "width_mm", "height_mm", "quantity", "lane", "goods_ex_gst", "shipping_charged",
+    "billing_state", "service", "description", "quantity", "goods_ex_gst", "shipping_charged",
     "taxable_value", "gst", "total", "partner_fab", "fab_order_number", "fab_cost", "shipping_cost",
     "gross_margin", "courier", "tracking_number", "dispatch_estimate",
 ]
@@ -351,7 +352,7 @@ def _csv_safe(v) -> str:
 @api_view(["GET"])
 @permission_classes([IsStaffAdmin])
 def orders_csv(request):
-    qs = Order.objects.select_related("user", "partner_fab").all()
+    qs = Order.objects.select_related("user", "partner_fab", "upload").all()
     if st := request.query_params.get("status"):
         qs = qs.filter(status=st)
     try:
@@ -370,8 +371,8 @@ def orders_csv(request):
         p, m = o.price, margin(o)
         w.writerow([_csv_safe(v) for v in [
             o.reference, timezone.localtime(o.created_at).strftime("%Y-%m-%d %H:%M"), o.status, o.payment_status,
-            o.user.email, o.user.name, o.gstin, o.billing_address.get("state", ""), o.spec.get("layers"),
-            o.spec.get("width_mm"), o.spec.get("height_mm"), o.spec.get("quantity"), o.spec.get("lane"),
+            o.user.email, o.user.name, o.gstin, o.billing_address.get("state", ""), service_of(o.spec),
+            title(o.spec, o.upload.analysis if o.upload_id else None), o.spec.get("quantity"),
             _rupees(p.get("goods_total")), _rupees(p.get("shipping")), _rupees(p.get("taxable_value")),
             _rupees(p.get("gst")), _rupees(o.total), o.partner_fab.name if o.partner_fab else "",
             o.fab_order_number, _rupees(o.fab_cost), _rupees(o.shipping_cost), _rupees(m["gross_margin"]),

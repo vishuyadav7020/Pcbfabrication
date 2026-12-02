@@ -234,3 +234,9 @@ PLACEHOLDER_RATE_CARD: dict = {
         "max_total_area_m2": 10,
     },
 }
+
+
+# The same rate card also carries the 3D printing section (validated in print3d.py).
+from .print3d_rates import PLACEHOLDER_PRINT3D  # noqa: E402
+
+PLACEHOLDER_RATE_CARD["print3d"] = PLACEHOLDER_PRINT3D

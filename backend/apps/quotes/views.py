@@ -13,7 +13,16 @@ from drpcb.throttles import scoped
 from . import services
 from .models import Quote, RateCard, Upload, hash_token, new_token
 from .ratecard import FINISHES, LANES, MASK_COLOURS, SILK_COLOURS, THICKNESSES
-from .serializers import PriceRequestSerializer, SaveQuoteSerializer, TokenSerializer, UploadCreateSerializer, spec_from
+from .serializers import (
+    PriceRequestSerializer,
+    PrintPriceSerializer,
+    PrintSaveSerializer,
+    SaveQuoteSerializer,
+    TokenSerializer,
+    UploadCreateSerializer,
+    spec_from,
+)
+from .services_catalog import summary, title
 from .storage import get_storage
 
 
@@ -40,6 +49,7 @@ def upload_json(u: Upload) -> dict:
         "filename": u.original_name,
         "size": u.size,
         "error": u.error or None,
+        "kind": u.kind,
         "analysis": u.analysis,
     }
 
@@ -69,11 +79,16 @@ def options(request):
 @api_view(["POST"])
 @throttle_classes([scoped("upload")])
 def create_upload(request):
-    ser = UploadCreateSerializer(data=request.data, context={"max_bytes": settings.UPLOAD_MAX_BYTES})
+    limits = {"gerber": settings.UPLOAD_MAX_BYTES, "model": settings.UPLOAD_MODEL_MAX_BYTES}
+    ser = UploadCreateSerializer(data=request.data, context={"limits": limits})
     ser.is_valid(raise_exception=True)
+    kind = ser.validated_data["kind"]
+    ext = ".zip" if kind == "gerber" else "." + ser.validated_data["filename"].rsplit(".", 1)[-1].lower()
+    content_type = "application/zip" if kind == "gerber" else "application/octet-stream"
     token = new_token()
-    key = f"uploads/{timezone.now():%Y/%m}/{new_token()[:16]}.zip"
+    key = f"uploads/{timezone.now():%Y/%m}/{new_token()[:16]}{ext}"
     upload = Upload.objects.create(
+        kind=kind,
         original_name=ser.validated_data["filename"],
         declared_size=ser.validated_data["size"],
         storage_key=key,
@@ -81,7 +96,7 @@ def create_upload(request):
         owner=request.user if request.user.is_authenticated else None,
         ip_address=_client_ip(request),
     )
-    post = get_storage().presigned_post(key, settings.UPLOAD_MAX_BYTES, "application/zip")
+    post = get_storage().presigned_post(key, limits[kind], content_type)
     return Response(
         {"id": str(upload.pk), "token": token, "upload": {"url": post.url, "fields": post.fields}},
         status=status.HTTP_201_CREATED,
@@ -157,8 +172,12 @@ def quote_json(q: Quote) -> dict:
     result = dict(q.result)
     result.pop("cost_total", None)
     result["lines"] = [{k: v for k, v in line.items() if k != "cost"} for line in result.get("lines", [])]
+    analysis = q.upload.analysis if q.upload else None
     return {
         "reference": q.reference,
+        "service": q.service,
+        "title": title(q.spec, analysis),
+        "summary": summary(q.spec, analysis),
         "status": q.status,
         "spec": q.spec,
         "result": result,
@@ -189,3 +208,93 @@ def quote_download(request, pk):
         raise NotFound()
     url = get_storage().presigned_get(q.upload.storage_key, q.upload.original_name, expires=settings.DOWNLOAD_URL_SECONDS)
     return Response({"url": url, "expires_in": settings.DOWNLOAD_URL_SECONDS})
+
+
+# ---- 3D printing -------------------------------------------------------------------
+def _print_rates(card: RateCard) -> dict:
+    from .print3d import parse_print_rates
+
+    try:
+        return parse_print_rates(card.data)
+    except Exception:
+        raise NotFound("3D printing quotes aren't available right now.") from None
+
+
+@api_view(["GET"])
+def print_options(request):
+    """Choices for the 3D printing form, straight from the active rate card."""
+    card = RateCard.active()
+    p = _print_rates(card)
+    techs = []
+    for key in ("fdm", "resin"):
+        t = p["technologies"][key]
+        techs.append({
+            "value": key,
+            "label": t["label"],
+            "build_mm": t["build_mm"],
+            "dispatch_days": t["dispatch_days"],
+            "layer_heights": sorted(t["layer_heights"], key=float, reverse=True),
+            "infill_options": t.get("infill_options", []),
+            "materials": [{"value": m, "label": mc.get("label", m), "colours": mc["colours"]} for m, mc in t["materials"].items()],
+        })
+    return Response({
+        "technologies": techs,
+        "finishes": [{"value": k, "label": v["label"]} for k, v in p["finishes"].items()],
+        "quantities": [1, 2, 5, 10, 25, 50],
+        "max_upload_mb": settings.UPLOAD_MODEL_MAX_BYTES // (1024 * 1024),
+        "quote_valid_days": settings.QUOTE_VALID_DAYS,
+        "rate_card_version": card.version,
+        "rate_card_placeholder": card.is_placeholder,
+    })
+
+
+def _model_upload(upload_id, token) -> Upload:
+    upload = _upload_for(upload_id, token)
+    if upload.kind != Upload.Kind.MODEL or upload.status != Upload.Status.READY:
+        raise ValidationError({"upload_id": ["Upload your 3D model (STL or OBJ) successfully first."]})
+    return upload
+
+
+@api_view(["POST"])
+@throttle_classes([scoped("quote")])
+def print_price(request):
+    ser = PrintPriceSerializer(data=request.data)
+    ser.is_valid(raise_exception=True)
+    upload = _model_upload(ser.validated_data["upload_id"], ser.validated_data["upload_token"])
+    try:
+        result, card = services.compute_print(ser.validated_data["spec"], upload)
+    except ValueError as exc:
+        raise ValidationError({"spec": [str(exc).capitalize() + "."]}) from None
+    return Response({"rate_card_version": card.version, **result.to_json()})
+
+
+@api_view(["POST"])
+@throttle_classes([scoped("quote")])
+def print_save(request):
+    ser = PrintSaveSerializer(data=request.data)
+    ser.is_valid(raise_exception=True)
+    upload = _model_upload(ser.validated_data["upload_id"], ser.validated_data["upload_token"])
+    spec = {**ser.validated_data["spec"]}
+    spec["pincode"] = spec.get("pincode") or None
+    try:
+        result, card = services.compute_print(spec, upload)  # never trust browser prices
+    except ValueError as exc:
+        raise ValidationError({"spec": [str(exc).capitalize() + "."]}) from None
+    if spec["technology"] != "fdm":
+        spec.pop("infill", None)
+    key = new_token()
+    quote = Quote.objects.create(
+        reference=Quote.make_reference(),
+        service=Quote.Service.PRINT3D,
+        upload=upload,
+        spec=spec,
+        result=result.to_json(internal=True),
+        rate_card=card,
+        status=Quote.Status.PRICED if result.status == "priced" else Quote.Status.MANUAL,
+        email=ser.validated_data.get("email", ""),
+        notes=ser.validated_data.get("notes", ""),
+        owner=request.user if request.user.is_authenticated else None,
+        key_hash=hash_token(key),
+    )
+    return Response({"id": str(quote.pk), "key": key, "reference": quote.reference, **quote_json(quote)},
+                    status=status.HTTP_201_CREATED)

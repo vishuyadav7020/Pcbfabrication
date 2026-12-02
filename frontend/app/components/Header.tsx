@@ -6,6 +6,7 @@ import { useAuth } from "~/lib/auth";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
+  { to: "/3d-printing", label: "3D printing" },
   { to: "/capabilities", label: "Capabilities" },
   { to: "/how-it-works", label: "How it works" },
   { to: "/faq", label: "FAQ" },

@@ -38,7 +38,8 @@ export default function Account() {
           <p className="text-sm text-muted">{user.email}</p>
         </div>
         <div className="flex gap-2">
-          <Link to="/quote" className="btn btn-primary">New quote</Link>
+          <Link to="/quote" className="btn btn-primary">New PCB quote</Link>
+          <Link to="/3d-printing" className="btn btn-outline">New 3D print quote</Link>
           <button type="button" className="btn btn-outline" onClick={async () => { await logout(); navigate("/"); }}>Sign out</button>
         </div>
       </div>
@@ -98,7 +99,7 @@ function OrdersTab() {
                 {o.payment_status === "PENDING" && o.status !== "CANCELLED" && <span className="text-xs text-accent-text">Payment pending</span>}
               </div>
               <p className="spec mt-1 text-sm text-muted">
-                {o.layers}L · {o.size} · qty {o.quantity} · {o.lane} · ordered {shortDate(o.created_at)}
+                {o.title} · ordered {shortDate(o.created_at)}
               </p>
             </div>
             <div className="text-left sm:text-right">
@@ -132,7 +133,7 @@ function QuotesTab() {
               {q.expired && <span className="spec rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">expired</span>}
             </p>
             <p className="spec mt-1 text-sm text-muted">
-              {q.spec.layers}L · {q.spec.width_mm} × {q.spec.height_mm} mm · qty {q.spec.quantity} · {q.spec.lane} · saved {shortDate(q.created_at)}
+              {q.title} · saved {shortDate(q.created_at)}
             </p>
           </div>
           <div className="flex items-center gap-3">

@@ -11,7 +11,9 @@ from django.utils import timezone
 
 from apps.quotes.models import Quote, RateCard, Upload, hash_token, new_token
 from apps.quotes.pricing import Spec, price_manual, price_quote
+from apps.quotes.print3d import model_from, price_print, price_print_manual, spec_from_dict
 from apps.quotes.services import detected_from, holidays
+from apps.quotes.services_catalog import dispatch_key
 from drpcb.counters import next_value
 
 from .models import Order, OrderEvent, PaymentMethod
@@ -40,13 +42,23 @@ def price_for_checkout(quote: Quote, pincode: str):
     if quote.is_expired:
         raise CheckoutError("This quote has expired. Re-price it with today's rates to continue.", "expired")
     if not quote.upload or quote.upload.status != Upload.Status.READY:
-        raise CheckoutError("This quote has no valid Gerber files attached.", "no_files")
-    if quote.status == Quote.Status.MANUAL_PRICED:
+        raise CheckoutError("This quote has no valid design files attached.", "no_files")
+    now = timezone.now()
+    if quote.service == Quote.Service.PRINT3D:
+        spec = spec_from_dict({**quote.spec, "pincode": pincode})
+        model = model_from(quote.upload.analysis)
+        if quote.status == Quote.Status.MANUAL_PRICED:
+            m = quote.result["manual"]
+            return price_print_manual(spec, model, quote.rate_card.data, m["goods_amount"], m["label"],
+                                      m["dispatch_days"], m.get("cost_estimate", 0), holidays(), now)
+        result = price_print(spec, model, quote.rate_card.data, holidays(), now)
+    elif quote.status == Quote.Status.MANUAL_PRICED:
         m = quote.result["manual"]
         return price_manual(spec_of(quote, pincode), quote.rate_card.parsed, m["goods_amount"], m["label"],
-                            m["dispatch_days"], m.get("cost_estimate", 0), holidays(), timezone.now())
-    result = price_quote(spec_of(quote, pincode), quote.rate_card.parsed, detected_from(quote.upload),
-                         holidays(), timezone.now())
+                            m["dispatch_days"], m.get("cost_estimate", 0), holidays(), now)
+    else:
+        result = price_quote(spec_of(quote, pincode), quote.rate_card.parsed, detected_from(quote.upload),
+                             holidays(), now)
     if result.status != "priced":
         raise CheckoutError("This quote can't be priced automatically any more. Please contact us.", "manual")
     return result
@@ -105,7 +117,7 @@ def place_order(*, user, quote: Quote, shipping: dict, billing: dict, gstin: str
                 billing_address=billing,
                 gstin=gstin,
                 customer_notes=notes,
-                dispatch_estimate=date.fromisoformat(result.dispatch[quote.spec["lane"]]),
+                dispatch_estimate=date.fromisoformat(result.dispatch[dispatch_key(quote.spec)]),
                 idempotency_key=idem,
             )
             OrderEvent.objects.create(order=order, to_status=S.PENDING_DFM, actor=user, actor_role="CUSTOMER",
@@ -125,10 +137,18 @@ def reupload(order: Order, upload: Upload, user) -> Order:
     if order.status != S.DFM_ISSUES:
         raise CheckoutError("You can only upload new files while the order is waiting for fixes.", "status")
     if upload.status != Upload.Status.READY:
-        raise CheckoutError("The new files couldn't be read. Please upload a valid Gerber ZIP.", "no_files")
+        raise CheckoutError("The new files couldn't be read. Please upload a valid file.", "no_files")
+    if upload.kind != order.upload.kind:
+        kind = "3D model (STL or OBJ)" if order.upload.kind == Upload.Kind.MODEL else "Gerber ZIP"
+        raise CheckoutError(f"Please upload a {kind} for this order.", "no_files")
     old, new = order.upload.analysis or {}, upload.analysis or {}
     changes = []
-    if old.get("copper_layers") != new.get("copper_layers"):
+    if upload.kind == Upload.Kind.MODEL:
+        if (old.get("x_mm"), old.get("y_mm"), old.get("z_mm")) != (new.get("x_mm"), new.get("y_mm"), new.get("z_mm")):
+            changes.append(f"size {old.get('x_mm')}×{old.get('y_mm')}×{old.get('z_mm')} → {new.get('x_mm')}×{new.get('y_mm')}×{new.get('z_mm')} mm")
+        if old.get("volume_cm3") != new.get("volume_cm3"):
+            changes.append(f"volume {old.get('volume_cm3')} → {new.get('volume_cm3')} cm³")
+    elif old.get("copper_layers") != new.get("copper_layers"):
         changes.append(f"layers {old.get('copper_layers')} → {new.get('copper_layers')}")
     if (old.get("width_mm"), old.get("height_mm")) != (new.get("width_mm"), new.get("height_mm")):
         changes.append(f"size {old.get('width_mm')}×{old.get('height_mm')} → {new.get('width_mm')}×{new.get('height_mm')} mm")
@@ -149,11 +169,19 @@ def reupload(order: Order, upload: Upload, user) -> Order:
 def new_quote_from(source_spec: dict, upload: Upload, user) -> tuple[Quote, str]:
     """A fresh quote (current rate card) for the same files and specs: used by reorder and re-price."""
     card = RateCard.active()
-    data = {k: v for k, v in source_spec.items() if k in Spec.__dataclass_fields__}
-    result = price_quote(Spec(**data), card.parsed, detected_from(upload), holidays(), timezone.now())
+    if upload.kind == Upload.Kind.MODEL:
+        service = Quote.Service.PRINT3D
+        spec = spec_from_dict(source_spec)
+        data = {k: v for k, v in source_spec.items() if k in spec.__dataclass_fields__}
+        result = price_print(spec, model_from(upload.analysis), card.data, holidays(), timezone.now())
+    else:
+        service = Quote.Service.PCB
+        data = {k: v for k, v in source_spec.items() if k in Spec.__dataclass_fields__}
+        result = price_quote(Spec(**data), card.parsed, detected_from(upload), holidays(), timezone.now())
     key = new_token()
     quote = Quote.objects.create(
         reference=Quote.make_reference(),
+        service=service,
         upload=upload,
         spec=data,
         result=result.to_json(internal=True),

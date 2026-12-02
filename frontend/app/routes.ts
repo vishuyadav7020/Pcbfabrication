@@ -4,6 +4,7 @@ export default [
   index("routes/home.tsx"),
   route("quote", "routes/quote.tsx"),
   route("quote/saved/:id", "routes/quote-saved.tsx"),
+  route("3d-printing", "routes/print.tsx"),
   route("login", "routes/login.tsx"),
   route("checkout/:quoteId", "routes/checkout.tsx"),
   route("account", "routes/account.tsx"),

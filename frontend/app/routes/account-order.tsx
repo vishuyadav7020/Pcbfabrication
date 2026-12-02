@@ -9,14 +9,13 @@ import { api, ApiError } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { TIMELINE, dateTime, shortDate, timelineIndex, type OrderDetail } from "~/lib/orders";
 import { longDate } from "~/lib/quote/format";
-import { uploadGerbers } from "~/lib/quote/upload";
+import { uploadFile } from "~/lib/quote/upload";
+import { SpecSummary } from "~/components/SpecSummary";
 
 export const meta = ({ params }: { params: { ref?: string } }) => [
   { title: `Order ${params.ref ?? ""} · LaminixPCB` },
   { name: "robots", content: "noindex" },
 ];
-
-const FINISH: Record<string, string> = { HASL_LF: "HASL lead-free", ENIG: "ENIG" };
 
 export default function OrderPage() {
   const { ref } = useParams();
@@ -61,7 +60,8 @@ export default function OrderPage() {
     setReup({ pct: 0, msg: "Uploading…" });
     setActionError(null);
     try {
-      const { upload, token } = await uploadGerbers(file, (pct) => setReup({ pct, msg: pct >= 100 ? "Reading files…" : "Uploading…" }));
+      const kind = order?.service === "print3d" ? "model" : "gerber";
+      const { upload, token } = await uploadFile(file, kind, (pct) => setReup({ pct, msg: pct >= 100 ? "Reading files…" : "Uploading…" }));
       if (upload.status !== "READY") throw new ApiError(upload.error ?? "Couldn't read the files.", 422);
       await act("reupload", { upload_id: upload.id, upload_token: token });
       setReup(null);
@@ -146,6 +146,10 @@ export default function OrderPage() {
                   <p className="text-sm">{reup.msg}</p>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand" style={{ width: `${reup.pct}%` }} /></div>
                 </div>
+              ) : order.service === "print3d" ? (
+                <Dropzone maxMb={60} disabled={busy} onFile={onReupload} onReject={setActionError}
+                          accept=".stl,.obj" pattern={/\.(stl|obj)$/i} wrongTypeMessage="Please choose an .stl or .obj file."
+                          title="Drag and drop your corrected STL or OBJ" hint="STL or OBJ" />
               ) : (
                 <Dropzone maxMb={25} disabled={busy} onFile={onReupload} onReject={setActionError} />
               )}
@@ -222,16 +226,12 @@ export default function OrderPage() {
         <aside className="space-y-6">
           <section className="card space-y-3 p-5 sm:p-6">
             <h2 className="text-xl">Summary</h2>
-            <dl className="spec space-y-1 text-sm">
-              <div className="flex justify-between gap-3"><dt className="text-muted">board</dt><dd>{s.layers}L · {s.width_mm} × {s.height_mm} mm</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">qty</dt><dd>{s.quantity}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">build</dt><dd>{s.thickness_mm} mm · {s.copper_oz} oz · {FINISH[s.finish] ?? s.finish}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">colours</dt><dd className="capitalize">{s.mask_colour} / {s.silk_colour}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">lane</dt><dd className="capitalize">{s.lane}</dd></div>
+            <SpecSummary rows={order.summary} />
+            <dl className="spec space-y-1 border-t border-line pt-2 text-sm">
               {order.dispatch_estimate && !closed && <div className="flex justify-between gap-3"><dt className="text-muted">est. dispatch</dt><dd>{longDate(order.dispatch_estimate)}</dd></div>}
               <div className="flex justify-between gap-3"><dt className="text-muted">payment</dt><dd>{order.payment_status === "PAID" ? "paid" : "pending"}</dd></div>
             </dl>
-            <PriceSummary result={order.price} pending={false} error={null} />
+            <PriceSummary result={order.price} pending={false} error={null} unit={order.service === "print3d" ? "part" : "board"} />
             <p className="text-xs text-muted">GST invoice will be available here once issued.</p>
           </section>
 

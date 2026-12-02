@@ -11,7 +11,7 @@ import { useLive } from "~/lib/useLive";
 export const meta = () =>
   pageMeta(
     "LaminixPCB",
-    "PCB fabrication from Gurugram: upload Gerbers, get an instant quote, and receive boards checked by an engineer (DFM), inspected and shipped with a GST invoice.",
+    "PCB fabrication and FDM/resin 3D printing from Gurugram: upload Gerbers or STL files, get an instant quote, and receive parts checked by an engineer, inspected and shipped with a GST invoice.",
   );
 
 function SectionHead({ eyebrow, title, intro }: { eyebrow: string; title: string; intro?: string }) {
@@ -34,7 +34,7 @@ export default function Home() {
       <section className="bg-hero text-hero-fg">
         <div className="container-page grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr]">
           <div>
-            <p className="eyebrow !text-[#e2a676]">PCB fabrication · Gurugram, India</p>
+            <p className="eyebrow !text-[#e2a676]">PCB fabrication &amp; 3D printing · Gurugram, India</p>
             <h1 className="mt-3 text-4xl sm:text-5xl lg:text-6xl">
               Your Gerbers, checked by an engineer and built right the first time
             </h1>
@@ -44,7 +44,10 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/quote" className="btn bg-[#9a5222] text-white hover:bg-[#7f431b]">
-                Get an instant quote
+                Get an instant PCB quote
+              </Link>
+              <Link to="/3d-printing" className="btn border-[1.5px] border-white/30 text-hero-fg hover:border-white">
+                3D printing
               </Link>
               <Link to="/how-it-works" className="btn border-[1.5px] border-white/30 text-hero-fg hover:border-white">
                 How it works
@@ -70,13 +73,16 @@ export default function Home() {
 
       {/* Services */}
       <section className="container-page py-16 sm:py-20" aria-labelledby="services">
-        <SectionHead eyebrow="Services" title="One partner from Gerber to delivered board" />
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="services">
+        <SectionHead eyebrow="Services" title="One partner from design file to delivered part" />
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5" id="services">
           {SERVICES.map((s) => (
             <li key={s.title} className="card relative p-5">
               <ServiceIcon kind={s.icon} className="h-10 w-10 text-accent-text" />
               <h3 className="mt-4 text-lg">{s.title}</h3>
               <p className="mt-1.5 text-sm text-muted">{s.body}</p>
+              {"to" in s && s.to && (
+                <Link to={s.to} className="mt-3 inline-block text-sm font-semibold text-accent-text underline">Get a 3D print quote</Link>
+              )}
               {s.soon && (
                 <span className="spec absolute right-4 top-4 rounded-full border border-line px-2 py-0.5 text-xs text-muted">
                   coming soon

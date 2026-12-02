@@ -12,6 +12,7 @@ export const PUBLIC_PATHS = [
   "/faq",
   "/contact",
   "/quote",
+  "/3d-printing",
   "/legal/privacy",
   "/legal/terms",
   "/legal/refunds",

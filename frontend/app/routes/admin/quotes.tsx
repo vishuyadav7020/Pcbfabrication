@@ -6,6 +6,7 @@ import { dateTime } from "~/lib/orders";
 import { rupees } from "~/lib/quote/format";
 
 type MQ = { id: string; reference: string; status: string; email: string; reasons: string[]; notes: string; created_at: string;
+  service: "pcb" | "print3d"; title: string; summary: string[][];
   spec: Record<string, string | number | boolean>; analysis: Record<string, unknown> | null;
   manual: null | { goods_amount: number; dispatch_days: number; priced_by: string } };
 
@@ -60,7 +61,7 @@ export default function ManualQuotes() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p><span className="spec font-semibold">{q.reference}</span> <span className="text-sm text-muted">· {q.email || "no email"} · {dateTime(q.created_at)}</span></p>
-                    <p className="spec mt-1 text-sm">{String(s.layers)}L · {String(s.width_mm)} × {String(s.height_mm)} mm · qty {String(s.quantity)} · {String(s.thickness_mm)} mm · {String(s.finish)} · {String(s.mask_colour)} · {String(s.lane)} · pin {String(s.pincode ?? "—")}</p>
+                    <p className="spec mt-1 text-sm">{q.title}{s.pincode ? ` · pin ${String(s.pincode)}` : ""}</p>
                   </div>
                   {q.status === "MANUAL_PRICED" && <span className="spec rounded-full bg-ok/15 px-2 py-0.5 text-xs text-ok">priced by {q.manual?.priced_by}</span>}
                 </div>

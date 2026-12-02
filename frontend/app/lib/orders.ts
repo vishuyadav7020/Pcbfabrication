@@ -21,6 +21,8 @@ export const EMPTY_ADDRESS: Address = {
 
 export interface OrderSummary {
   reference: string;
+  service: "pcb" | "print3d";
+  title: string;
   status: string;
   status_label: string;
   payment_status: string;
@@ -34,7 +36,8 @@ export interface OrderSummary {
 }
 
 export interface OrderDetail extends OrderSummary {
-  spec: Spec;
+  spec: Spec & Record<string, unknown>;
+  summary: string[][];
   price: PriceResult;
   payment_method: string;
   payment_method_label: string;
@@ -58,6 +61,8 @@ export interface OrderDetail extends OrderSummary {
 export interface MyQuote {
   id: string;
   reference: string;
+  service: "pcb" | "print3d";
+  title: string;
   status: string;
   total: number;
   spec: { layers: number; width_mm: number; height_mm: number; quantity: number; lane: string };
@@ -103,4 +108,9 @@ export function dateTime(iso: string): string {
 
 export function newIdempotencyKey(): string {
   return (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
+}
+
+/** Which dispatch date applies: PCB lane or 3D printing technology. */
+export function dispatchKey(spec: Record<string, unknown>): string {
+  return String(spec.technology ?? spec.lane ?? "");
 }

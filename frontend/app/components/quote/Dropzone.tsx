@@ -7,16 +7,34 @@ type Props = {
   disabled?: boolean;
   onFile: (file: File) => void;
   onReject: (message: string) => void;
+  /** Defaults are for Gerber ZIPs; the 3D printing page passes model settings. */
+  accept?: string;
+  pattern?: RegExp;
+  wrongTypeMessage?: string;
+  title?: string;
+  hint?: string;
 };
 
-export function checkFile(file: File, maxMb: number): string | null {
-  if (!/\.zip$/i.test(file.name)) return "Please choose a .zip file containing your Gerber and drill files.";
+const GERBER = {
+  accept: ".zip,application/zip,application/x-zip-compressed",
+  pattern: /\.zip$/i,
+  wrongTypeMessage: "Please choose a .zip file containing your Gerber and drill files.",
+  title: "Drag and drop your Gerber ZIP here",
+  hint: "KiCad, Altium, EasyEDA or Eagle exports · .zip",
+};
+
+export function checkFile(file: File, maxMb: number, pattern: RegExp = GERBER.pattern, wrongType = GERBER.wrongTypeMessage): string | null {
+  if (!pattern.test(file.name)) return wrongType;
   if (file.size > maxMb * 1024 * 1024) return `That file is ${fileSize(file.size)}. The limit is ${maxMb} MB.`;
   if (file.size === 0) return "That file is empty.";
   return null;
 }
 
-export function Dropzone({ maxMb, disabled, onFile, onReject }: Props) {
+export function Dropzone({
+  maxMb, disabled, onFile, onReject,
+  accept = GERBER.accept, pattern = GERBER.pattern, wrongTypeMessage = GERBER.wrongTypeMessage,
+  title = GERBER.title, hint = GERBER.hint,
+}: Props) {
   const input = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const [over, setOver] = useState(false);
@@ -24,7 +42,7 @@ export function Dropzone({ maxMb, disabled, onFile, onReject }: Props) {
   function take(files: FileList | null) {
     const file = files?.[0];
     if (!file) return;
-    const problem = checkFile(file, maxMb);
+    const problem = checkFile(file, maxMb, pattern, wrongTypeMessage);
     if (problem) onReject(problem);
     else onFile(file);
   }
@@ -54,9 +72,9 @@ export function Dropzone({ maxMb, disabled, onFile, onReject }: Props) {
         <circle cx="36" cy="32" r="1.5" fill="currentColor" />
       </svg>
       <div>
-        <p className="font-semibold">Drag and drop your Gerber ZIP here</p>
+        <p className="font-semibold">{title}</p>
         <p id={hintId} className="text-sm text-muted">
-          KiCad, Altium, EasyEDA or Eagle exports · .zip up to {maxMb} MB
+          {hint} up to {maxMb} MB
         </p>
       </div>
       <button type="button" className="btn btn-primary" disabled={disabled} onClick={() => input.current?.click()} aria-describedby={hintId}>
@@ -65,7 +83,7 @@ export function Dropzone({ maxMb, disabled, onFile, onReject }: Props) {
       <input
         ref={input}
         type="file"
-        accept=".zip,application/zip,application/x-zip-compressed"
+        accept={accept}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"

@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.catalog.models import Holiday
 
 from .analysis import AnalysisError, analyse_zip
+from .mesh import ModelError, analyse_model
 from .models import RateCard, Upload
 from .pricing import Detected, QuoteResult, Spec, price_quote
 from .storage import StorageError, get_storage
@@ -49,7 +50,7 @@ def process_upload(upload: Upload) -> Upload:
     if upload.status == Upload.Status.READY:
         return upload
     storage = get_storage()
-    max_bytes = settings.UPLOAD_MAX_BYTES
+    max_bytes = settings.UPLOAD_MODEL_MAX_BYTES if upload.kind == Upload.Kind.MODEL else settings.UPLOAD_MAX_BYTES
     size = storage.size(upload.storage_key)
     if size is None:
         upload.status, upload.error = Upload.Status.FAILED, "We didn't receive the file. Please upload it again."
@@ -60,12 +61,12 @@ def process_upload(upload: Upload) -> Upload:
             data = storage.read(upload.storage_key, max_bytes)
             upload.size = len(data)
             upload.sha256 = hashlib.sha256(data).hexdigest()
-            upload.analysis = analyse_zip(data)
+            upload.analysis = analyse_model(data, upload.original_name) if upload.kind == Upload.Kind.MODEL else analyse_zip(data)
             upload.status, upload.error = Upload.Status.READY, ""
-        except AnalysisError as exc:
+        except (AnalysisError, ModelError) as exc:
             upload.status, upload.error = Upload.Status.FAILED, str(exc)
         except StorageError:
-            upload.status, upload.error = Upload.Status.FAILED, "The file is larger than 25 MB."
+            upload.status, upload.error = Upload.Status.FAILED, f"The file is larger than {max_bytes // (1024 * 1024)} MB."
         except Exception:  # unexpected parser crash: don't leak internals
             log.exception("analysis failed for upload %s", upload.pk)
             upload.status = Upload.Status.FAILED
@@ -75,3 +76,14 @@ def process_upload(upload: Upload) -> Upload:
     if upload.status == Upload.Status.FAILED:
         storage.delete(upload.storage_key)  # don't keep rejected files
     return upload
+
+
+def compute_print(spec_data: dict, upload: Upload, card: RateCard | None = None, now: datetime | None = None):
+    """Price a 3D print from the server-side model analysis. Raises ValueError for invalid specs."""
+    from .print3d import model_from, price_print, spec_from_dict
+
+    card = card or RateCard.active()
+    model = model_from(upload.analysis)
+    if model is None:
+        raise ValueError("upload a 3D model first")
+    return price_print(spec_from_dict(spec_data), model, card.data, holidays(), now or timezone.now()), card

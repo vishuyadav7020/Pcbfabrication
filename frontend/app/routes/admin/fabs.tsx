@@ -9,7 +9,7 @@ export default function Fabs() {
       endpoint="/api/admin/fabs/"
       title="Partner fabs"
       noun="partner fab"
-      intro="Factories you place orders with. Rate each batch on the order page once it arrives for inspection; the average shows here."
+      intro="Factories and print shops you place orders with. Rate each batch on the order page once it arrives for inspection; the average shows here."
       empty={{ name: "", contact_name: "", email: "", phone: "", country: "India", lanes: ["express"], capabilities: "", lead_time_days: 5, notes: "", is_active: true }}
       fields={[
         { name: "name", label: "Factory name", required: true },
@@ -18,7 +18,9 @@ export default function Fabs() {
         { name: "email", label: "Email" },
         { name: "phone", label: "Phone / WeChat / WhatsApp" },
         { name: "lead_time_days", label: "Typical lead time (working days)", type: "number" },
-        { name: "lanes", label: "Lanes served", type: "multiselect", options: [{ value: "express", label: "Express (India)" }, { value: "economy", label: "Economy (overseas)" }] },
+        { name: "lanes", label: "Services", type: "multiselect", options: [
+          { value: "express", label: "PCB Express (India)" }, { value: "economy", label: "PCB Economy (overseas)" },
+          { value: "fdm", label: "3D printing: FDM" }, { value: "resin", label: "3D printing: resin" }] },
         { name: "is_active", label: "Active", type: "checkbox" },
         { name: "capabilities", label: "Capabilities", type: "textarea", placeholder: "Max 6 layers, 4/4 mil, 0.2 mm drill, ENIG, all mask colours" },
         { name: "notes", label: "Notes", type: "textarea", placeholder: "Payment terms, quality history, shipping method…" },

@@ -74,6 +74,22 @@ class Command(BaseCommand):
                 Courier(name=n, notes="Add the tracking link template") for n in SAMPLE_COURIERS
             )
             self.stdout.write(f"couriers: {len(SAMPLE_COURIERS)} created (add tracking links in the admin)")
+        # 3D printing (added after launch): only fills what's missing, never overwrites edits.
+        if not Capability.objects.filter(category="3D printing").exists():
+            start = (Capability.objects.order_by("-sort_order").values_list("sort_order", flat=True).first() or 0) + 10
+            Capability.objects.bulk_create(
+                Capability(**row, sort_order=start + i * 10) for i, row in enumerate(seed.get("print3d_capabilities", []))
+            )
+            self.stdout.write("capabilities: 3D printing rows added")
+        if not FAQ.objects.filter(category="3D printing").exists():
+            start = (FAQ.objects.order_by("-sort_order").values_list("sort_order", flat=True).first() or 0) + 10
+            FAQ.objects.bulk_create(FAQ(**row, sort_order=start + i * 10) for i, row in enumerate(seed.get("print3d_faqs", [])))
+            self.stdout.write("faqs: 3D printing questions added")
+        active = RateCard.objects.filter(is_active=True).first()
+        if active and "print3d" not in active.data:
+            card = RateCard.publish({**active.data, "print3d": PLACEHOLDER_RATE_CARD["print3d"]},
+                                    note="Added 3D printing rates (placeholder)", user=None)
+            self.stdout.write(f"rate card: v{card.version} adds 3D printing rates (PLACEHOLDER numbers)")
         if not RateCard.objects.exists():
             card = RateCard.publish(PLACEHOLDER_RATE_CARD, note="Initial placeholder rates")
             self.stdout.write(f"rate card: v{card.version} created (PLACEHOLDER numbers)")

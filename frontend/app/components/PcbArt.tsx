@@ -87,7 +87,7 @@ export function TraceDivider({ className }: Props) {
 }
 
 /** Small icons for service cards. */
-export function ServiceIcon({ kind, className }: { kind: "fab" | "dfm" | "qc" | "pcba"; className?: string }) {
+export function ServiceIcon({ kind, className }: { kind: "fab" | "dfm" | "qc" | "pcba" | "print"; className?: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
@@ -109,6 +109,13 @@ export function ServiceIcon({ kind, className }: { kind: "fab" | "dfm" | "qc" | 
         <g {...common}>
           <path d="M8 20l8 8 16-16" />
           <rect x="4" y="4" width="32" height="32" rx="4" />
+        </g>
+      )}
+      {kind === "print" && (
+        <g {...common}>
+          <path d="M6 8h28M10 8v6h20V8M20 14v6" />
+          <path d="M17 20h6l-3 4z" />
+          <path d="M9 34h22M12 34l3-8h10l3 8" />
         </g>
       )}
       {kind === "pcba" && (

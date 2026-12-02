@@ -52,6 +52,10 @@ class RateCard(models.Model):
     def publish(cls, data: dict, note: str = "", user=None) -> "RateCard":
         """Validate and activate a new version. Old versions stay for existing quotes."""
         parse_rate_card(data)  # raises RateCardInvalid
+        if "print3d" in data:
+            from .print3d import parse_print_rates
+
+            parse_print_rates(data)
         latest = cls.objects.order_by("-version").first()
         with transaction.atomic():
             cls.objects.filter(is_active=True).update(is_active=False)
@@ -73,6 +77,11 @@ class Upload(models.Model):
         READY = "READY", "Analysed"
         FAILED = "FAILED", "Failed"
 
+    class Kind(models.TextChoices):
+        GERBER = "gerber", "Gerber ZIP"
+        MODEL = "model", "3D model"
+
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.GERBER)
     original_name = models.CharField(max_length=255)
     declared_size = models.PositiveIntegerField()
     size = models.PositiveIntegerField(null=True, blank=True)
@@ -109,7 +118,12 @@ class Quote(models.Model):
         MANUAL_PRICED = "MANUAL_PRICED", "Manually priced"
         ORDERED = "ORDERED", "Ordered"
 
+    class Service(models.TextChoices):
+        PCB = "pcb", "PCB fabrication"
+        PRINT3D = "print3d", "3D printing"
+
     reference = models.CharField(max_length=20, unique=True)
+    service = models.CharField(max_length=10, choices=Service.choices, default=Service.PCB)
     upload = models.ForeignKey(Upload, null=True, blank=True, on_delete=models.SET_NULL, related_name="quotes")
     spec = models.JSONField()
     result = models.JSONField()  # full QuoteResult incl. internal cost basis

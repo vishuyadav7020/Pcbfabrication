@@ -15,7 +15,9 @@ from apps.catalog.models import FAQ, Capability, Holiday, SiteSettings
 from apps.contact.models import ContactMessage
 from apps.orders.models import Order
 from apps.quotes.models import Quote, RateCard, hash_token, new_token, quote_expiry
+from apps.quotes.print3d import model_from, price_print_manual, spec_from_dict
 from apps.quotes.pricing import Spec, price_manual
+from apps.quotes.services_catalog import summary, title
 from apps.quotes.ratecard import RateCardInvalid
 from apps.quotes.services import holidays
 
@@ -108,8 +110,8 @@ class PartnerFabSerializer(serializers.ModelSerializer):
                   "lead_time_days", "notes", "is_active", "rating_avg", "rating_count", "orders"]
 
     def validate_lanes(self, v):
-        if not isinstance(v, list) or not v or any(x not in ("express", "economy") for x in v):
-            raise serializers.ValidationError("Choose at least one lane: express and/or economy.")
+        if not isinstance(v, list) or not v or any(x not in ("express", "economy", "fdm", "resin") for x in v):
+            raise serializers.ValidationError("Choose at least one service: PCB express/economy, FDM or resin printing.")
         return sorted(set(v))
 
     def get_rating_avg(self, obj):
@@ -256,6 +258,8 @@ def rate_card_detail(request, version):
 # ---- manual quotes ------------------------------------------------------------------
 def manual_quote_json(q: Quote) -> dict:
     return {"id": str(q.pk), "reference": q.reference, "status": q.status, "email": q.email or (q.owner.email if q.owner else ""),
+            "service": q.service, "title": title(q.spec, q.upload.analysis if q.upload else None),
+            "summary": summary(q.spec, q.upload.analysis if q.upload else None),
             "spec": q.spec, "reasons": q.result.get("manual_reasons", []), "notes": q.notes,
             "analysis": q.upload.analysis if q.upload else None, "upload_id": str(q.upload_id) if q.upload_id else None,
             "created_at": q.created_at, "manual": q.result.get("manual")}
@@ -290,10 +294,19 @@ def manual_price(request, pk):
     ser.is_valid(raise_exception=True)
     d = ser.validated_data
     card = RateCard.active()
-    spec = Spec(**{k: v for k, v in q.spec.items() if k in Spec.__dataclass_fields__})
-    label = d["label"] or f"PCB fabrication (manual quote): {spec.quantity} × {spec.layers}-layer {spec.width_mm} × {spec.height_mm} mm"
-    result = price_manual(spec, card.parsed, d["goods_amount"], label, d["dispatch_days"], d["cost_estimate"],
-                          holidays(), timezone.now())
+    if q.service == Quote.Service.PRINT3D:
+        pspec = spec_from_dict(q.spec)
+        label = d["label"] or f"3D printing (manual quote): {pspec.quantity} × {pspec.material} part"
+        try:
+            result = price_print_manual(pspec, model_from(q.upload.analysis), card.data, d["goods_amount"], label,
+                                        d["dispatch_days"], d["cost_estimate"], holidays(), timezone.now())
+        except ValueError as exc:
+            raise ValidationError({"spec": [str(exc)]}) from None
+    else:
+        spec = Spec(**{k: v for k, v in q.spec.items() if k in Spec.__dataclass_fields__})
+        label = d["label"] or f"PCB fabrication (manual quote): {spec.quantity} × {spec.layers}-layer {spec.width_mm} × {spec.height_mm} mm"
+        result = price_manual(spec, card.parsed, d["goods_amount"], label, d["dispatch_days"], d["cost_estimate"],
+                              holidays(), timezone.now())
     key = new_token()
     q.result = {**result.to_json(internal=True), "manual_reasons": q.result.get("manual_reasons", []),
                 "manual": {"goods_amount": d["goods_amount"], "cost_estimate": d["cost_estimate"], "label": label,

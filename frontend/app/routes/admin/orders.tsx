@@ -58,7 +58,7 @@ export default function Orders() {
           <table className="w-full min-w-[54rem] bg-surface text-left text-sm">
             <thead className="bg-surface-2">
               <tr>
-                {["Order", "Customer", "Board", "Total", "Margin", "Fab", "Dispatch", "Status"].map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-semibold">{h}</th>)}
+                {["Order", "Customer", "Job", "Total", "Margin", "Fab", "Dispatch", "Status"].map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-semibold">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -67,7 +67,7 @@ export default function Orders() {
                   <td className="px-3 py-2.5"><Link to={`/admin/orders/${o.reference}`} className="spec font-semibold text-accent-text underline">{o.reference}</Link>
                     <span className="block text-xs text-muted">{shortDate(o.created_at)}</span></td>
                   <td className="px-3 py-2.5">{o.customer}{o.payment_status === "PENDING" && o.status !== "CANCELLED" && <span className="block text-xs text-accent-text">unpaid</span>}</td>
-                  <td className="spec px-3 py-2.5 text-xs">{o.layers}L · {o.size}<br />qty {o.quantity} · {o.lane}</td>
+                  <td className="spec max-w-56 px-3 py-2.5 text-xs">{o.title}</td>
                   <td className="spec px-3 py-2.5">{rupees(o.total)}</td>
                   <td className="spec px-3 py-2.5">{rupees(o.gross_margin)}<span className="block text-xs text-muted">{o.margin_pct}%{o.margin_is_estimate ? " est." : ""}</span></td>
                   <td className="px-3 py-2.5">{o.partner_fab ?? <span className="text-muted">—</span>}</td>

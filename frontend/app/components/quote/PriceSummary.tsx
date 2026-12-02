@@ -39,7 +39,7 @@ export function LanePicker({ result, lane, options, onLane }: Pick<Props, "resul
   );
 }
 
-export function PriceSummary({ result, pending, error }: Pick<Props, "result" | "pending" | "error">) {
+export function PriceSummary({ result, pending, error, unit = "board" }: Pick<Props, "result" | "pending" | "error"> & { unit?: "board" | "part" }) {
   if (error) {
     return <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{error}</p>;
   }
@@ -92,7 +92,7 @@ export function PriceSummary({ result, pending, error }: Pick<Props, "result" | 
         <p className="spec text-right text-sm text-muted">
           {rupees(result.per_board)}
           <br />
-          per board
+          per {unit}
         </p>
       </div>
       {result.warnings.length > 0 && (

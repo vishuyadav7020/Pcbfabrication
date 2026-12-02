@@ -12,6 +12,7 @@ from apps.accounts.models import Address
 from apps.catalog.models import SiteSettings
 from apps.quotes.models import Quote, Upload
 from apps.quotes.storage import get_storage
+from apps.quotes.services_catalog import service_of, summary, title
 from apps.quotes.views import upload_json
 
 from . import services
@@ -64,8 +65,11 @@ def customer_price(price: dict) -> dict:
 
 
 def order_summary(o: Order) -> dict:
+    analysis = o.upload.analysis if o.upload_id else None
     return {
         "reference": o.reference,
+        "service": service_of(o.spec),
+        "title": title(o.spec, analysis),
         "status": o.status,
         "status_label": S(o.status).label,
         "payment_status": o.payment_status,
@@ -89,6 +93,7 @@ def order_detail(o: Order) -> dict:
     return {
         **order_summary(o),
         "spec": o.spec,
+        "summary": summary(o.spec, o.upload.analysis if o.upload_id else None),
         "price": customer_price(o.price),
         "payment_method": o.payment_method,
         "payment_method_label": PaymentMethod(o.payment_method).label,
@@ -282,6 +287,7 @@ def my_quotes(request):
     qs = Quote.objects.filter(owner=request.user).exclude(status=Quote.Status.ORDERED)
     return Response([
         {"id": str(q.pk), "reference": q.reference, "status": q.status, "total": q.result.get("total"),
+         "service": q.service, "title": title(q.spec, q.upload.analysis if q.upload_id else None),
          "spec": {k: q.spec.get(k) for k in ("layers", "width_mm", "height_mm", "quantity", "lane")},
          "created_at": q.created_at, "expires_at": q.expires_at, "expired": q.is_expired}
         for q in qs

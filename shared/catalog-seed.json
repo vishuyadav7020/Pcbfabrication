@@ -180,5 +180,81 @@
       "category": "Privacy",
       "show_on_home": false
     }
+  ],
+  "print3d_capabilities": [
+    {
+      "category": "3D printing",
+      "parameter": "Technologies",
+      "value": "FDM (filament), Resin (SLA/MSLA)",
+      "notes": "Upload STL or OBJ for an instant price"
+    },
+    {
+      "category": "3D printing",
+      "parameter": "FDM materials",
+      "value": "PLA, PETG, ABS, TPU",
+      "notes": "Black, white, grey and more"
+    },
+    {
+      "category": "3D printing",
+      "parameter": "FDM build volume",
+      "value": "250 × 250 × 250 mm",
+      "notes": "Larger parts can be split and joined"
+    },
+    {
+      "category": "3D printing",
+      "parameter": "FDM layer height",
+      "value": "0.12 / 0.2 / 0.28 mm",
+      "notes": "Infill 15–100%"
+    },
+    {
+      "category": "3D printing",
+      "parameter": "Resin materials",
+      "value": "Standard, Tough (ABS-like), Flexible",
+      "notes": "Fine detail, smooth surface"
+    },
+    {
+      "category": "3D printing",
+      "parameter": "Resin build volume",
+      "value": "218 × 123 × 250 mm",
+      "notes": ""
+    },
+    {
+      "category": "3D printing",
+      "parameter": "Resin layer height",
+      "value": "0.05 / 0.025 mm",
+      "notes": ""
+    },
+    {
+      "category": "3D printing",
+      "parameter": "Finishing",
+      "value": "Supports removed, sanded, sanded & primed",
+      "notes": ""
+    },
+    {
+      "category": "3D printing",
+      "parameter": "Files",
+      "value": "STL (binary or ASCII), OBJ, up to 60 MB",
+      "notes": "Millimetre units"
+    }
+  ],
+  "print3d_faqs": [
+    {
+      "question": "Do you offer 3D printing?",
+      "answer": "Yes. Upload an STL or OBJ file for an instant price on FDM (PLA, PETG, ABS, TPU) or resin (standard, tough, flexible) prints. We check every model before printing and ship it with a GST invoice, just like our PCBs.",
+      "category": "3D printing",
+      "show_on_home": true
+    },
+    {
+      "question": "FDM or resin: which should I choose?",
+      "answer": "FDM is strong and economical for functional parts, enclosures, brackets and jigs. Resin gives much finer detail and smoother surfaces for small, detailed parts, prototypes of consumer products and miniatures, at a higher price per cm³.",
+      "category": "3D printing",
+      "show_on_home": false
+    },
+    {
+      "question": "How is a 3D print priced?",
+      "answer": "By the material your part actually uses: its volume (measured from your file), the infill for FDM, support material, layer height and material, plus a setup charge per order and any finishing. Quantity discounts apply from 5 parts.",
+      "category": "3D printing",
+      "show_on_home": false
+    }
   ]
 }

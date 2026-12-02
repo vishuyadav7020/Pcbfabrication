@@ -1,6 +1,7 @@
 # LaminixPCB
 
-Website for **LaminixPCB**, a PCB ordering and engineering service in Gurugram. Customers upload Gerbers, get a quote,
+Website for **LaminixPCB**, a PCB ordering and engineering service in Gurugram, with an
+**FDM and resin 3D printing** service. Customers upload Gerbers, get a quote,
 pay, and receive boards that LaminixPCB has DFM-checked, had fabricated by partner fabs, inspected and shipped with a
 GST invoice.
 
@@ -108,6 +109,30 @@ frontend/           React app (public pages prerendered to HTML at build time)
 packages/pcbfab/    Gerber/Excellon parser, DFM checks (used by the quote engine in Phase 2)
 shared/             catalog-seed.json: one source for seed data and frontend fallback content
 ```
+
+## 3D printing service (`/3d-printing`)
+
+Customers upload an **STL (binary/ASCII) or OBJ** (≤ 60 MB). The server measures it (`apps/quotes/mesh.py`,
+numpy: ~1 s for a million triangles): size, volume, surface area, triangle count and whether the mesh is
+watertight. The browser shows an interactive three.js preview, loaded only on that page.
+
+Pricing (`apps/quotes/print3d.py`, pure function, hand-checked tests) uses the `print3d` section of the rate card:
+material per part = volume × (FDM: shell + (1 − shell) × infill; resin: 1) × (1 + support allowance), times the
+material rate and layer-height factor; plus setup, finishing %, quantity breaks, minimum order, markup, shipping by
+weight and pincode, and GST. Parts bigger than the printer's build volume (in any orientation) go to a manual quote.
+
+| | FDM | Resin |
+|---|---|---|
+| Materials | PLA, PETG, ABS, TPU | Standard, Tough (ABS-like), Flexible |
+| Layer heights | 0.12 / 0.2 / 0.28 mm | 0.05 / 0.025 mm |
+| Infill | 15–100 % | solid |
+| Build volume | 250 × 250 × 250 mm | 218 × 123 × 250 mm |
+
+All of it (materials, colours, rates, build volumes, finishes) is editable in **Admin → Rate card** (placeholder
+numbers until then). 3D quotes share checkout, orders, the dashboard, admin, manual quotes and CSV with PCBs; each
+quote/order knows its `service`, and the server describes specs for every page (`services_catalog.py`).
+Existing installs get the 3D rate-card section, capabilities and FAQs automatically on the next start
+(`seed_demo` only adds what's missing).
 
 ## How quoting works
 

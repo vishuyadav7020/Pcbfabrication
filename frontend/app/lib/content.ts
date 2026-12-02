@@ -51,6 +51,7 @@ export const SERVICES = [
   { icon: "fab" as const, title: "Bare PCB fabrication", body: "1–6 layer FR-4 boards with HASL or ENIG, in your choice of mask colour." },
   { icon: "dfm" as const, title: "DFM / CAM review", body: "Every order is checked by an engineer before fabrication. No surprises after you've paid." },
   { icon: "qc" as const, title: "Incoming inspection", body: "Boards are inspected in Gurugram before they ship: visual, dimensional and e-test reports." },
+  { icon: "print" as const, title: "3D printing", body: "FDM (PLA, PETG, ABS, TPU) and resin prints from your STL, with an instant price.", to: "/3d-printing" },
   { icon: "pcba" as const, title: "PCB assembly", body: "Component sourcing and assembly.", soon: true },
 ];
 

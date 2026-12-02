@@ -42,7 +42,10 @@ def test_faqs_published_and_home_filter(api, seeded):
 def test_seed_is_idempotent(seeded):
     call_command("seed_demo", verbosity=0)
     assert SiteSettings.objects.count() == 1
-    assert Capability.objects.count() == 17
+    from apps.catalog.management.commands.seed_demo import load_seed
+
+    seed = load_seed()
+    assert Capability.objects.count() == len(seed["capabilities"]) + len(seed["print3d_capabilities"])
 
 
 def test_csrf_endpoint_sets_cookie(api):

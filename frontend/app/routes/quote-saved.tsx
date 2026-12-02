@@ -2,16 +2,15 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { PageHeader } from "~/components/PageHeader";
-import { BoardPreview } from "~/components/quote/BoardPreview";
+import { DesignPreview } from "~/components/DesignPreview";
+import { SpecSummary } from "~/components/SpecSummary";
 import { PriceSummary } from "~/components/quote/PriceSummary";
 import { api, ApiError } from "~/lib/api";
 import { longDate } from "~/lib/quote/format";
-import type { BoardSvgs } from "~/lib/quote/preview";
+import { dispatchKey } from "~/lib/orders";
 import type { SavedQuote } from "~/lib/quote/types";
 
 export const meta = () => [{ title: "Saved quote · LaminixPCB" }, { name: "robots", content: "noindex" }];
-
-const FINISH: Record<string, string> = { HASL_LF: "HASL lead-free", ENIG: "ENIG" };
 
 export default function SavedQuotePage() {
   const { id } = useParams();
@@ -19,7 +18,7 @@ export default function SavedQuotePage() {
   const key = params.get("key") ?? "";
   const [quote, setQuote] = useState<SavedQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [svgs, setSvgs] = useState<BoardSvgs | null>(null);
+  const [fileData, setFileData] = useState<ArrayBuffer | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
@@ -34,8 +33,7 @@ export default function SavedQuotePage() {
           .then(async ({ url }) => {
             const res = await fetch(url);
             if (!res.ok) throw new Error("download failed");
-            const { renderBoardFromZip } = await import("~/lib/quote/preview");
-            setSvgs(await renderBoardFromZip(await res.arrayBuffer()));
+            setFileData(await res.arrayBuffer());
           })
           .catch(() => setPreviewError("Preview unavailable."))
           .finally(() => setPreviewLoading(false));
@@ -57,18 +55,8 @@ export default function SavedQuotePage() {
   if (!quote) return <p role="status" className="container-page py-20 text-center text-muted">Loading quote…</p>;
 
   const s = quote.spec;
-  const rows: [string, string][] = [
-    ["Layers", String(s.layers)],
-    ["Size", `${s.width_mm} × ${s.height_mm} mm`],
-    ["Quantity", String(s.quantity)],
-    ["Thickness", `${s.thickness_mm} mm`],
-    ["Copper", `${s.copper_oz} oz`],
-    ["Finish", FINISH[s.finish] ?? s.finish],
-    ["Mask / silkscreen", `${s.mask_colour} / ${s.silk_colour}`],
-    ["Electrical test", s.electrical_test ? "Yes" : "No"],
-    ["Lane", s.lane === "express" ? "Express (India)" : "Economy (overseas)"],
-    ["Delivery pincode", s.pincode || "—"],
-  ];
+  const dk = dispatchKey(s);
+  const analysis = (quote.upload?.analysis ?? null) as Record<string, number> | null;
 
   return (
     <>
@@ -82,29 +70,28 @@ export default function SavedQuotePage() {
       <div className="container-page grid gap-8 py-10 lg:grid-cols-[1.3fr_1fr]">
         <div className="space-y-6">
           {quote.upload && (
-            <BoardPreview svgs={svgs} loading={previewLoading} error={previewError} mask={s.mask_colour} silk={s.silk_colour} finish={s.finish} />
+            <DesignPreview
+              kind={quote.service === "print3d" ? "model" : "gerber"}
+              data={fileData}
+              filename={quote.upload.filename}
+              spec={s}
+              loading={previewLoading}
+              error={previewError}
+              dims={analysis && quote.service === "print3d" ? { x: analysis.x_mm, y: analysis.y_mm, z: analysis.z_mm } : null}
+            />
           )}
-          <div className="card overflow-hidden">
-            <table className="w-full text-sm">
-              <caption className="border-b border-line px-4 py-3 text-left font-semibold">Specifications</caption>
-              <tbody>
-                {rows.map(([k, v]) => (
-                  <tr key={k} className="border-b border-line/60 last:border-0">
-                    <th scope="row" className="w-1/2 px-4 py-2 text-left font-normal text-muted">{k}</th>
-                    <td className="spec px-4 py-2 capitalize">{v}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="card p-5">
+            <h2 className="mb-3 font-semibold">{quote.service === "print3d" ? "3D printing specifications" : "PCB specifications"}</h2>
+            <SpecSummary rows={quote.summary} />
           </div>
           {quote.upload && <p className="text-sm text-muted">Files: <span className="spec">{quote.upload.filename}</span></p>}
         </div>
         <aside className="card space-y-4 p-5 sm:p-6 lg:self-start">
           <h2 className="text-xl">Price</h2>
-          {quote.result.dispatch[s.lane] && (
-            <p className="spec text-sm">dispatch by {longDate(quote.result.dispatch[s.lane]!)}</p>
+          {quote.result.dispatch[dk] && (
+            <p className="spec text-sm">dispatch by {longDate(quote.result.dispatch[dk]!)}</p>
           )}
-          <PriceSummary result={quote.result} pending={false} error={null} />
+          <PriceSummary result={quote.result} pending={false} error={null} unit={quote.service === "print3d" ? "part" : "board"} />
           <p className="text-xs text-muted">Priced with rate card v{quote.rate_card_version}. Prices are locked for the validity period.</p>
           {quote.status === "PRICED" || quote.status === "MANUAL_PRICED" ? (
             <Link to={`/checkout/${id}?key=${encodeURIComponent(key)}`} className="btn btn-primary w-full">
@@ -115,7 +102,7 @@ export default function SavedQuotePage() {
           ) : (
             <p className="text-sm text-muted">We'll email you a manual price within one working day.</p>
           )}
-          <Link to="/quote" className="block text-center text-sm text-accent-text underline">Start a new quote</Link>
+          <Link to={quote.service === "print3d" ? "/3d-printing" : "/quote"} className="block text-center text-sm text-accent-text underline">Start a new quote</Link>
         </aside>
       </div>
     </>

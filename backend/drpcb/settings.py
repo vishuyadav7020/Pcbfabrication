@@ -145,6 +145,7 @@ ADMIN_NOTIFY_EMAIL = env("ADMIN_NOTIFY_EMAIL", default="vishu21csu370@gmail.com"
 
 # --- Uploads & quotes -------------------------------------------------------
 UPLOAD_MAX_BYTES = env.int("UPLOAD_MAX_MB", default=25) * 1024 * 1024
+UPLOAD_MODEL_MAX_BYTES = env.int("UPLOAD_MODEL_MAX_MB", default=60) * 1024 * 1024  # STL/OBJ for 3D printing
 QUOTE_VALID_DAYS = env.int("QUOTE_VALID_DAYS", default=7)
 # Until Razorpay is integrated every customer may choose "bank transfer / pay later".
 # Set to False once online payment is live: then only approved business customers can.

@@ -32,12 +32,20 @@ function postToStorage(url: string, fields: Record<string, string>, file: File, 
   });
 }
 
-export async function uploadGerbers(
+export type UploadKind = "gerber" | "model";
+
+/** Upload a Gerber ZIP or a 3D model straight to storage, then have the server analyse it. */
+export async function uploadFile(
   file: File,
+  kind: UploadKind,
   onProgress: (pct: number) => void,
 ): Promise<{ upload: UploadInfo; token: string }> {
-  const created = await api<CreateUploadResponse>("/api/uploads/", { json: { filename: file.name, size: file.size } });
+  const created = await api<CreateUploadResponse>("/api/uploads/", { json: { filename: file.name, size: file.size, kind } });
   await postToStorage(created.upload.url, created.upload.fields, file, onProgress);
   const upload = await api<UploadInfo>(`/api/uploads/${created.id}/complete/`, { json: { token: created.token } });
   return { upload, token: created.token };
+}
+
+export function uploadGerbers(file: File, onProgress: (pct: number) => void) {
+  return uploadFile(file, "gerber", onProgress);
 }
