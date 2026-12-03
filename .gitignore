@@ -12,3 +12,4 @@ staticfiles/
 node_modules/
 .react-router/
 backups/
+.env.bak-*

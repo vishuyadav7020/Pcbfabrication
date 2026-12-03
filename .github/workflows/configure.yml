@@ -1,0 +1,59 @@
+name: Configure server
+
+# Change non-secret settings in the server's .env and restart the site.
+# Actions → Configure server → Run workflow, one KEY=VALUE per line.
+# Allowed keys are listed in scripts/set-env.sh (secrets can't be changed this way).
+
+on:
+  workflow_dispatch:
+    inputs:
+      settings:
+        description: "Settings to change, one KEY=VALUE per line"
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-production   # never runs at the same time as a deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  configure:
+    runs-on: [self-hosted, laminixpcb]
+    timeout-minutes: 10
+    environment: production
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '~/laminixpcb' }}
+      SETTINGS: ${{ inputs.settings }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Update .env
+        run: |
+          dir="${DEPLOY_DIR/#\~/$HOME}"
+          mkdir -p "$dir/scripts" && cp scripts/*.sh "$dir/scripts/"
+          mapfile -t pairs < <(printf '%s\n' "$SETTINGS" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$')
+          "$dir/scripts/set-env.sh" "${pairs[@]}"
+      - name: Restart backend and web
+        run: |
+          cd "${DEPLOY_DIR/#\~/$HOME}"
+          docker compose up -d --no-build --force-recreate backend web
+      - name: Wait until healthy
+        run: |
+          cd "${DEPLOY_DIR/#\~/$HOME}"
+          port="$(grep -E '^HTTP_PORT=' .env | cut -d= -f2)"; port="${port:-8080}"
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:${port}/api/health/" | grep -q '"ok"'; then echo "Site is healthy on port ${port}"; exit 0; fi
+            sleep 5
+          done
+          docker compose ps; docker compose logs --tail 60 backend web
+          echo "::error::The site did not become healthy. Restore with: cp \$(ls -1t .env.bak-* | head -1) .env && docker compose up -d --force-recreate backend web"
+          exit 1
+      - name: Current address settings
+        run: grep -E '^(SITE_URL|S3_PUBLIC_URL|DJANGO_ALLOWED_HOSTS|DJANGO_CSRF_TRUSTED_ORIGINS|HTTP_BIND|HTTP_PORT|SECURE_COOKIES)=' "${DEPLOY_DIR/#\~/$HOME}/.env"
