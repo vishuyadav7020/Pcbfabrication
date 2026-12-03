@@ -134,6 +134,7 @@ if EMAIL_HOST:
                 "username": env("EMAIL_HOST_USER", default=""),
                 "password": env("EMAIL_HOST_PASSWORD", default=""),
                 "use_tls": env.bool("EMAIL_USE_TLS", default=True),
+                "timeout": env.int("EMAIL_TIMEOUT", default=15),  # never hang a request on a slow mail server
             },
         }
     }

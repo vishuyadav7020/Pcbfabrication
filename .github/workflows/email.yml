@@ -1,0 +1,77 @@
+name: Set up email
+
+# Turns on real email (sign-in codes, contact-form alerts) on the server.
+# One-time: create a Gmail app password and save it as the repository secret EMAIL_HOST_PASSWORD
+# (Settings → Secrets and variables → Actions → New repository secret). Then run this workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Gmail address that sends the emails (must own the app password)"
+        required: true
+        default: vishu21csu370@gmail.com
+        type: string
+      send_test_to:
+        description: "Send a test email to this address afterwards"
+        required: true
+        default: vishu21csu370@gmail.com
+        type: string
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  email:
+    runs-on: [self-hosted, laminixpcb]
+    timeout-minutes: 10
+    environment: production
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '~/laminixpcb' }}
+      SENDER: ${{ inputs.email }}
+      TEST_TO: ${{ inputs.send_test_to }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Check inputs and secret
+        env:
+          EMAIL_PW: ${{ secrets.EMAIL_HOST_PASSWORD }}
+        run: |
+          [ -n "$EMAIL_PW" ] || { echo "::error::Add the repository secret EMAIL_HOST_PASSWORD (a Gmail app password) first."; exit 1; }
+          [[ "$SENDER" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]+$ ]] || { echo "::error::'$SENDER' isn't an email address."; exit 1; }
+          [[ "$TEST_TO" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]+$ ]] || { echo "::error::'$TEST_TO' isn't an email address."; exit 1; }
+      - name: Write email settings to .env
+        env:
+          EMAIL_PW: ${{ secrets.EMAIL_HOST_PASSWORD }}
+        run: |
+          dir="${DEPLOY_DIR/#\~/$HOME}"
+          mkdir -p "$dir/scripts" && cp scripts/*.sh "$dir/scripts/"
+          "$dir/scripts/set-env.sh" EMAIL_HOST=smtp.gmail.com EMAIL_PORT=587 EMAIL_USE_TLS=1 \
+            "EMAIL_HOST_USER=$SENDER" "DEFAULT_FROM_EMAIL=LaminixPCB <$SENDER>" "ADMIN_NOTIFY_EMAIL=$SENDER" \
+            EMAIL_HOST_PASSWORD=@EMAIL_PW
+      - name: Restart backend
+        run: |
+          cd "${DEPLOY_DIR/#\~/$HOME}"
+          docker compose up -d --no-build --force-recreate backend
+          for i in $(seq 1 30); do
+            [ "$(docker compose ps backend --format '{{.Health}}')" = "healthy" ] && { echo "backend healthy"; exit 0; }
+            sleep 4
+          done
+          docker compose logs --tail 60 backend; exit 1
+      - name: Send a test email
+        run: |
+          cd "${DEPLOY_DIR/#\~/$HOME}"
+          if docker compose exec -T backend python manage.py sendtestemail "$TEST_TO"; then
+            echo "Test email sent to $TEST_TO. Sign-in codes are now emailed."
+          else
+            echo "::error::Gmail refused the login or the connection. Check that 2-Step Verification is on and the secret is a 16-letter APP password for $SENDER (not your normal password)."
+            exit 1
+          fi
